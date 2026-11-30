@@ -26,7 +26,7 @@ export default function FeaturedArtists() {
           <p className="label-eyebrow" style={{ marginBottom: 10 }}>Lineup Musisi</p>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <h2 className="section-title">Artis &amp; Band Favorit</h2>
-            <p style={{ color: '#4B5563', fontSize: '0.88rem', maxWidth: 320, lineHeight: 1.6 }}>
+            <p style={{ color: '#5A657D', fontSize: '0.88rem', maxWidth: 320, lineHeight: 1.6 }}>
               Temukan konser artis idola kamu sebelum kehabisan tiket
             </p>
           </div>
@@ -56,9 +56,9 @@ function ArtistCard({ artist: a, idx }) {
       className="reveal-scale"
       style={{
         borderRadius: 10, overflow: 'hidden', cursor: 'pointer',
-        border: hovered ? '1px solid #0066CC' : '1px solid #E5E7EB',
+        border: hovered ? '1px solid #C8A97E' : '1px solid #E5E0D5',
         transform: hovered ? 'translateY(-4px)' : 'translateY(0)',
-        boxShadow: hovered ? '0 10px 20px -3px rgba(0,0,0,0.08)' : '0 1px 3px rgba(0,0,0,0.05)',
+        boxShadow: hovered ? '0 10px 20px -3px rgba(26,37,66,0.1)' : '0 1px 3px rgba(26,37,66,0.05)',
         transition: 'transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease',
         transitionDelay: `${staggerDelay}ms`,
         background: '#FFFFFF',
@@ -67,7 +67,7 @@ function ArtistCard({ artist: a, idx }) {
       onMouseLeave={() => setHovered(false)}
     >
       {/* Photo */}
-      <div style={{ height: 200, position: 'relative', overflow: 'hidden', background: '#F4F5F7' }}>
+      <div style={{ height: 200, position: 'relative', overflow: 'hidden', background: '#F5F2EB' }}>
         <img
           src={a.img}
           alt={a.name}
@@ -82,22 +82,22 @@ function ArtistCard({ artist: a, idx }) {
 
       {/* Info */}
       <div style={{ padding: '14px 14px 16px', background: '#FFFFFF' }}>
-        <p style={{ color: '#111827', fontWeight: 700, fontSize: '0.95rem', marginBottom: 3, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '-0.01em' }}>
+        <p style={{ color: '#1A2542', fontWeight: 700, fontSize: '0.98rem', marginBottom: 3, fontFamily: "'Playfair Display', Georgia, serif", letterSpacing: '-0.01em' }}>
           {a.name}
         </p>
-        <p style={{ color: '#4B5563', fontSize: '0.78rem', marginBottom: 10 }}>
+        <p style={{ color: '#5A657D', fontSize: '0.78rem', marginBottom: 10 }}>
           {a.genre}
         </p>
         <div style={{
           display: 'inline-flex', alignItems: 'center', gap: 5,
           padding: '4px 10px', borderRadius: 6,
-          background: '#EFF6FF',
-          border: '1px solid #BFDBFE',
+          background: '#F7F1E6',
+          border: '1px solid #E5D3B3',
         }}>
-          <svg width="11" height="11" fill="none" stroke="#0066CC" strokeWidth="2" viewBox="0 0 24 24">
+          <svg width="11" height="11" fill="none" stroke="#9A733E" strokeWidth="2" viewBox="0 0 24 24">
             <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
           </svg>
-          <span style={{ color: '#0066CC', fontSize: '0.72rem', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif" }}>{a.date}</span>
+          <span style={{ color: '#1A2542', fontSize: '0.72rem', fontWeight: 700, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{a.date}</span>
         </div>
       </div>
     </div>

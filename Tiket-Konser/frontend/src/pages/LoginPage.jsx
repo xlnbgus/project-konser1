@@ -159,7 +159,7 @@ export default function LoginPage() {
 
         {/* Bottom */}
         <div>
-          <p style={{ color: '#6B6E7A', fontSize: '0.72rem' }}>© 2026 KonserKu · All rights reserved</p>
+          <p style={{ color: '#6B6E7A', fontSize: '0.72rem' }}>© 2026 sonata · All rights reserved</p>
         </div>
       </div>
 
@@ -184,7 +184,7 @@ export default function LoginPage() {
               Selamat datang kembali
             </h1>
             <p style={{ color: '#4B5563', fontSize: '0.875rem', lineHeight: 1.6 }}>
-              Masuk ke dashboard admin KonserKu.
+              Masuk ke dashboard admin sonata.
             </p>
           </div>
 

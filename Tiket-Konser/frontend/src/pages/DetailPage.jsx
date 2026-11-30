@@ -3,14 +3,13 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import SeatMap, { TIER_CONFIG } from '../components/SeatMap'
 import { showToast } from '../components/Toast'
 import LiveChatWidget from '../components/LiveChatWidget'
+import { recordTicketPurchase } from '../utils/sonataStore'
 
 // Fallback images
 import syncFestImg from '../assets/events/synchronize-fest.jpg'
 import wtfImg from '../assets/events/wethefest.jpg'
 import pestaporaImg from '../assets/events/pestapora.jpg'
 import dwpImg from '../assets/events/dwp-fest.jpg'
-import snoopyRunImg from '../assets/events/snoopy-run.jpg'
-import standupImg from '../assets/events/standup-comedy.jpg'
 import unguImg from '../assets/artists/ungu.jpg'
 import westlifeImg from '../assets/artists/westlife.jpg'
 import dewa19Img from '../assets/artists/dewa19.jpg'
@@ -18,17 +17,15 @@ import noahImg from '../assets/artists/noah.jpg'
 import raisaImg from '../assets/artists/raisa.jpg'
 
 const FALLBACK_EVENTS = [
-  { id: 101, title: 'Synchronize Festival 2026', description: 'Synchronize Festival adalah perayaan musik multi-genre tahunan terbesar di Indonesia yang menampilkan ratusan musisi legendaris hingga talenta baru.', date: '2026-10-03', location: 'Gambir Expo Kemayoran, Jakarta', price: 450000, category: 'Festival', organizer: 'Demajors x Dyandra', image: syncFestImg, status: 'available' },
-  { id: 102, title: 'We The Fest (WTF) 2026', description: 'Festival musim panas perpaduan musik, seni, mode, dan kuliner terakbar di Asia Tenggara.', date: '2026-08-21', location: 'GBK Sports Complex, Jakarta', price: 750000, category: 'Festival', organizer: 'Ismaya Live', image: wtfImg, status: 'available' },
-  { id: 103, title: 'Pestapora 2026', description: 'Perayaan akbar selebrasi musik Indonesia dengan puluhan panggung spektakuler.', date: '2026-09-18', location: 'JIExpo Kemayoran, Jakarta', price: 550000, category: 'Festival', organizer: 'Boss Creator', image: pestaporaImg, status: 'available' },
-  { id: 104, title: 'Djakarta Warehouse Project (DWP) 2026', description: 'Festival dance music elektronik spektakuler kelas dunia.', date: '2026-12-11', location: 'JIExpo Kemayoran, Jakarta', price: 950000, category: 'Festival', organizer: 'Ismaya Live', image: dwpImg, status: 'available' },
-  { id: 1, title: 'UNGU – Waktu yang Dinanti Final Chapter', description: 'Konser perayaan mahakarya perjalanan band legendaris UNGU.', date: '2026-10-30', location: 'ICE BSD, Tangerang', price: 550000, category: 'Konser', organizer: 'TipTip', image: unguImg, status: 'available' },
-  { id: 2, title: 'Westlife World Tour 2026', description: 'The Greatest Hits Tour membawakan deretan lagu legendaris.', date: '2026-09-15', location: 'GBK Stadium, Jakarta', price: 750000, category: 'Konser', organizer: 'PK Entertainment', image: westlifeImg, status: 'available' },
-  { id: 3, title: 'SNOOPY RUN 2026', description: 'Lari santai keluarga dan komunitas runners paling meriah.', date: '2026-09-06', location: 'Tangerang Selatan', price: 499000, category: 'Sports', organizer: 'Provaliant Sports', image: snoopyRunImg, status: 'available' },
-  { id: 4, title: 'Stand Up Comedy Special: Cerita Rasa', description: 'Show penuh tawa dari para komika papan atas Indonesia.', date: '2026-11-08', location: 'Teater Jakarta, TIM', price: 250000, category: 'Stand Up', organizer: 'Majelis Lucu Indonesia', image: standupImg, status: 'available' },
-  { id: 5, title: 'Dewa 19 All Stars Stadium Tour', description: 'Konser megah stadion bersama musisi legendaris.', date: '2026-12-22', location: 'Gelora Bung Karno, Jakarta', price: 650000, category: 'Konser', organizer: 'Otello Asia', image: dewa19Img, status: 'available' },
-  { id: 6, title: 'Noah – The Great Journey Live', description: 'Penampilan spektakuler Noah menyanyikan lagu hits terbaik.', date: '2026-11-10', location: 'Edutorium UMS, Solo', price: 500000, category: 'Konser', organizer: 'Aloka Live', image: noahImg, status: 'available' },
-  { id: 7, title: 'Raisa Live in Concert Jakarta', description: 'Malam penuh lantunan melodi romantis dari Raisa.', date: '2026-12-12', location: 'Tennis Indoor Senayan, Jakarta', price: 600000, category: 'Konser', organizer: 'JUNI Concert', image: raisaImg, status: 'available' },
+  { id: 101, title: 'Synchronize Festival 2026', description: 'Synchronize Festival adalah perayaan musik multi-genre tahunan terbesar di Indonesia yang menampilkan ratusan musisi legendaris hingga talenta baru.', date: '2026-10-03', location: 'Gambir Expo Kemayoran, Jakarta', price: 450000, category: 'Indie', organizer: 'Demajors x Dyandra', image: syncFestImg, status: 'available' },
+  { id: 102, title: 'We The Fest (WTF) 2026', description: 'Festival musim panas perpaduan musik, seni, mode, dan kuliner terakbar di Asia Tenggara.', date: '2026-08-21', location: 'GBK Sports Complex, Jakarta', price: 750000, category: 'Pop', organizer: 'Ismaya Live', image: wtfImg, status: 'available' },
+  { id: 103, title: 'Pestapora 2026', description: 'Perayaan akbar selebrasi musik Indonesia dengan puluhan panggung spektakuler.', date: '2026-09-18', location: 'JIExpo Kemayoran, Jakarta', price: 550000, category: 'Indie', organizer: 'Boss Creator', image: pestaporaImg, status: 'available' },
+  { id: 104, title: 'Djakarta Warehouse Project (DWP) 2026', description: 'Festival dance music elektronik spektakuler kelas dunia.', date: '2026-12-11', location: 'JIExpo Kemayoran, Jakarta', price: 950000, category: 'EDM', organizer: 'Ismaya Live', image: dwpImg, status: 'available' },
+  { id: 1, title: 'UNGU – Waktu yang Dinanti Final Chapter', description: 'Konser perayaan mahakarya perjalanan band legendaris UNGU.', date: '2026-10-30', location: 'ICE BSD, Tangerang', price: 550000, category: 'Pop', organizer: 'TipTip', image: unguImg, status: 'available' },
+  { id: 2, title: 'Westlife World Tour 2026', description: 'The Greatest Hits Tour membawakan deretan lagu legendaris.', date: '2026-09-15', location: 'GBK Stadium, Jakarta', price: 750000, category: 'Pop', organizer: 'PK Entertainment', image: westlifeImg, status: 'available' },
+  { id: 5, title: 'Dewa 19 All Stars Stadium Tour', description: 'Konser megah stadion bersama musisi legendaris.', date: '2026-12-22', location: 'Gelora Bung Karno, Jakarta', price: 650000, category: 'Rock', organizer: 'Otello Asia', image: dewa19Img, status: 'available' },
+  { id: 6, title: 'Noah – The Great Journey Live', description: 'Penampilan spektakuler Noah menyanyikan lagu hits terbaik.', date: '2026-11-10', location: 'Edutorium UMS, Solo', price: 500000, category: 'Rock', organizer: 'Aloka Live', image: noahImg, status: 'available' },
+  { id: 7, title: 'Raisa Live in Concert Jakarta', description: 'Malam penuh lantunan melodi romantis dari Raisa.', date: '2026-12-12', location: 'Tennis Indoor Senayan, Jakarta', price: 600000, category: 'Jazz', organizer: 'JUNI Concert', image: raisaImg, status: 'available' },
 ]
 
 function resolveImage(ev) {
@@ -39,8 +36,6 @@ function resolveImage(ev) {
   if (t.includes('we the fest') || t.includes('wtf')) return wtfImg
   if (t.includes('pestapora')) return pestaporaImg
   if (t.includes('dwp') || t.includes('djakarta')) return dwpImg
-  if (t.includes('snoopy') || t.includes('run')) return snoopyRunImg
-  if (t.includes('stand up') || t.includes('comedy')) return standupImg
   if (t.includes('ungu')) return unguImg
   if (t.includes('westlife')) return westlifeImg
   if (t.includes('dewa')) return dewa19Img
@@ -239,7 +234,7 @@ export default function DetailPage() {
 
     setTimeout(() => {
       setIsProcessing(false)
-      const ticketCode = `KSR-${Math.floor(100000 + Math.random() * 900000)}`
+      const ticketCode = `SNT-${Math.floor(100000 + Math.random() * 900000)}`
       const newTicket = {
         id: `TKT-${Date.now()}`,
         ticketCode,
@@ -247,7 +242,7 @@ export default function DetailPage() {
         eventTitle: event.title,
         eventDate: event.date,
         location: event.location,
-        organizer: event.organizer || 'KonserKu Official',
+        organizer: event.organizer || 'sonata Official',
         tier: selectedTier,
         quantity,
         total: finalTotal,
@@ -258,13 +253,21 @@ export default function DetailPage() {
         createdAt: new Date().toISOString(),
       }
 
-      // Save to localStorage 'my_tickets'
-      try {
-        const stored = JSON.parse(localStorage.getItem('my_tickets') || '[]')
-        localStorage.setItem('my_tickets', JSON.stringify([newTicket, ...stored]))
-      } catch {
-        localStorage.setItem('my_tickets', JSON.stringify([newTicket]))
-      }
+      // Sync to Tiket Saya, concert quota, and Admin/Super Admin dashboard
+      recordTicketPurchase({
+        eventId: event.id,
+        eventTitle: event.title,
+        eventDate: event.date,
+        location: event.location,
+        organizer: event.organizer || 'sonata Official',
+        category: selectedTier || event.category,
+        buyerName: buyerName.trim(),
+        buyerEmail: buyerEmail.trim(),
+        quantity,
+        total: finalTotal,
+        paymentLabel: paymentMethod,
+        ticketCode,
+      })
 
       setPurchasedTicket(newTicket)
       setPaymentCompleted(true)
@@ -1132,7 +1135,7 @@ export default function DetailPage() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontSize: '0.72rem', color: '#0066CC', fontWeight: 700 }}>
-                  E-TIKET KONSERKU #{purchasedTicket.ticketCode}
+                  E-TIKET SONATA #{purchasedTicket.ticketCode}
                 </span>
                 <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600, background: '#D1FAE5', padding: '2px 8px', borderRadius: 4 }}>
                   TERKONFIRMASI

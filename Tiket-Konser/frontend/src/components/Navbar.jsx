@@ -29,6 +29,7 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
     syncState()
     const handleStorage = () => syncState()
     window.addEventListener('storage', handleStorage)
+    window.addEventListener('sonata:sync', handleStorage)
 
     let ticking = false
     const onScroll = () => {
@@ -56,6 +57,7 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
 
     return () => {
       window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('sonata:sync', handleStorage)
       window.removeEventListener('scroll', onScroll)
     }
   }, [ticketsOpen, authOpen])
@@ -82,7 +84,7 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
     setMobileOpen(false)
   }
 
-  const categories = ['Konser', 'Festival', 'Stand Up', 'Sports', 'Theater']
+  const categories = ['Pop', 'Rock', 'Indie', 'EDM', 'Jazz']
 
   return (
     <>
@@ -98,8 +100,8 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
           left: 0,
           width: `${scrollProgress}%`,
           height: 3,
-          background: '#0066CC',
-          boxShadow: '0 1px 2px rgba(0, 102, 204, 0.3)',
+          background: '#C8A97E',
+          boxShadow: '0 1px 4px rgba(200, 169, 126, 0.45)',
           zIndex: 9999,
           pointerEvents: 'none',
           transition: 'width 0.12s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -112,11 +114,11 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
           top: 0, left: 0, right: 0,
           zIndex: 100,
           transition: 'background 0.25s ease, backdrop-filter 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease',
-          background: isScrolled ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 255, 255, 0.88)',
+          background: isScrolled ? 'rgba(26, 37, 66, 0.98)' : 'rgba(26, 37, 66, 0.94)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #E5E7EB',
-          boxShadow: isScrolled ? '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05)' : 'none',
+          borderBottom: '1px solid rgba(200, 169, 126, 0.22)',
+          boxShadow: isScrolled ? '0 4px 16px rgba(26, 37, 66, 0.18)' : 'none',
         }}
       >
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px' }}>
@@ -131,17 +133,29 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
               style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flexShrink: 0 }}
             >
               <div style={{
-                width: 32, height: 32, borderRadius: 8,
-                background: '#0066CC',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                background: '#F5F2EB',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 flexShrink: 0,
+                boxShadow: '0 1px 4px rgba(0, 0, 0, 0.2)',
               }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A2542" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M9 19V6l12-3v13"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="16" r="3"/>
                 </svg>
               </div>
-              <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: '1.15rem', letterSpacing: '-0.03em', color: '#111827' }}>
-                Konser<span style={{ color: '#0066CC' }}>Ku</span>
+              <span style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontWeight: 600,
+                fontSize: '1.3rem',
+                letterSpacing: '0.16em',
+                color: '#F5F2EB',
+                textTransform: 'lowercase',
+              }}>
+                sonata
               </span>
             </div>
 
@@ -166,14 +180,14 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 8,
                   padding: '7px 12px', borderRadius: 8,
-                  background: '#F4F5F7',
-                  border: '1px solid #E5E7EB',
+                  background: 'rgba(245, 242, 235, 0.1)',
+                  border: '1px solid rgba(245, 242, 235, 0.2)',
                   transition: 'border-color 0.2s, background 0.2s',
                 }}
-                  onFocusCapture={e => { e.currentTarget.style.borderColor = '#0066CC'; e.currentTarget.style.background = '#FFFFFF' }}
-                  onBlurCapture={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.background = '#F4F5F7' }}
+                  onFocusCapture={e => { e.currentTarget.style.borderColor = '#C8A97E'; e.currentTarget.style.background = 'rgba(245, 242, 235, 0.16)' }}
+                  onBlurCapture={e => { e.currentTarget.style.borderColor = 'rgba(245, 242, 235, 0.2)'; e.currentTarget.style.background = 'rgba(245, 242, 235, 0.1)' }}
                 >
-                  <svg width="13" height="13" fill="none" stroke="#6B7280" strokeWidth="2" viewBox="0 0 24 24">
+                  <svg width="13" height="13" fill="none" stroke="#C8A97E" strokeWidth="2" viewBox="0 0 24 24">
                     <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
                   </svg>
                   <input
@@ -185,10 +199,10 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                       background: 'transparent',
                       border: 'none',
                       outline: 'none',
-                      color: '#111827',
+                      color: '#F5F2EB',
                       fontSize: '0.82rem',
                       width: '130px',
-                      fontFamily: "'Manrope', sans-serif",
+                      fontFamily: "'Plus Jakarta Sans', sans-serif",
                     }}
                   />
                 </div>
@@ -204,27 +218,27 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                   gap: 7,
                   padding: '7px 12px',
                   borderRadius: 8,
-                  background: '#FFFFFF',
-                  border: '1px solid #E5E7EB',
-                  color: '#111827',
+                  background: 'rgba(245, 242, 235, 0.08)',
+                  border: '1px solid rgba(245, 242, 235, 0.22)',
+                  color: '#F5F2EB',
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                   transition: 'all 0.15s',
-                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
                 }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = '#CBD5E1'; e.currentTarget.style.background = '#F4F5F7' }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.background = '#FFFFFF' }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8A97E'; e.currentTarget.style.background = 'rgba(200, 169, 126, 0.16)' }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(245, 242, 235, 0.22)'; e.currentTarget.style.background = 'rgba(245, 242, 235, 0.08)' }}
               >
-                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <svg width="14" height="14" fill="none" stroke="#C8A97E" strokeWidth="2" viewBox="0 0 24 24">
                   <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v2z" />
                 </svg>
                 <span>Tiket Saya</span>
                 {ticketCount > 0 && (
                   <span
                     style={{
-                      background: '#0066CC',
-                      color: '#fff',
+                      background: '#C8A97E',
+                      color: '#1A2542',
                       fontSize: '0.65rem',
                       fontWeight: 700,
                       borderRadius: '50%',
@@ -250,23 +264,23 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                       gap: 6,
                       padding: '6px 12px',
                       borderRadius: 8,
-                      background: '#EFF6FF',
-                      border: '1px solid #BFDBFE',
-                      color: '#0066CC',
+                      background: 'rgba(200, 169, 126, 0.16)',
+                      border: '1px solid rgba(200, 169, 126, 0.35)',
+                      color: '#F5F2EB',
                       fontSize: '0.78rem',
                       fontWeight: 600,
                     }}
                   >
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669' }} />
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#34D399' }} />
                     <span>{currentUser.name}</span>
                   </div>
                   <button
                     onClick={handleLogout}
                     title="Keluar"
                     style={{
-                      background: '#FFFFFF',
-                      border: '1px solid #E5E7EB',
-                      color: '#4B5563',
+                      background: 'transparent',
+                      border: '1px solid rgba(245, 242, 235, 0.25)',
+                      color: '#F5F2EB',
                       borderRadius: 6,
                       padding: '6px 8px',
                       fontSize: '0.74rem',
@@ -283,17 +297,17 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                   style={{
                     padding: '8px 16px',
                     borderRadius: 8,
-                    background: '#0066CC',
+                    background: '#C8A97E',
                     border: 'none',
-                    color: '#fff',
+                    color: '#1A2542',
                     fontSize: '0.8rem',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     cursor: 'pointer',
                     transition: 'background 0.15s ease',
-                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
                   }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#004C99'}
-                  onMouseLeave={e => e.currentTarget.style.background = '#0066CC'}
+                  onMouseEnter={e => e.currentTarget.style.background = '#D6BC96'}
+                  onMouseLeave={e => e.currentTarget.style.background = '#C8A97E'}
                 >
                   Masuk / Daftar
                 </button>
@@ -305,9 +319,9 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                 className="mobile-menu-btn"
                 style={{
                   padding: 8, borderRadius: 8,
-                  background: '#F4F5F7',
-                  border: '1px solid #E5E7EB',
-                  color: '#111827', cursor: 'pointer',
+                  background: 'rgba(245, 242, 235, 0.1)',
+                  border: '1px solid rgba(245, 242, 235, 0.2)',
+                  color: '#F5F2EB', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
@@ -325,18 +339,18 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
           {mobileOpen && (
             <div style={{
               padding: '12px 0 16px',
-              borderTop: '1px solid #E5E7EB',
+              borderTop: '1px solid rgba(200, 169, 126, 0.2)',
               display: 'flex', flexDirection: 'column', gap: 2,
-              background: '#FFFFFF',
+              background: '#1A2542',
             }}>
               {/* Mobile search */}
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 8,
                 padding: '10px 14px', borderRadius: 8, marginBottom: 8,
-                background: '#F4F5F7',
-                border: '1px solid #E5E7EB',
+                background: 'rgba(245, 242, 235, 0.1)',
+                border: '1px solid rgba(245, 242, 235, 0.2)',
               }}>
-                <svg width="13" height="13" fill="none" stroke="#6B7280" strokeWidth="2" viewBox="0 0 24 24">
+                <svg width="13" height="13" fill="none" stroke="#C8A97E" strokeWidth="2" viewBox="0 0 24 24">
                   <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
                 </svg>
                 <input
@@ -346,8 +360,8 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                   placeholder="Cari konser atau festival..."
                   style={{
                     background: 'transparent', border: 'none', outline: 'none',
-                    color: '#111827', fontSize: '0.875rem', flex: 1,
-                    fontFamily: "'Manrope', sans-serif",
+                    color: '#F5F2EB', fontSize: '0.875rem', flex: 1,
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
                   }}
                 />
               </div>
@@ -356,13 +370,13 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
                 <a key={item} href="#"
                   onClick={e => { e.preventDefault(); handleCategoryClick(item) }}
                   style={{
-                    color: activeCategory === item ? '#0066CC' : '#4B5563',
+                    color: activeCategory === item ? '#C8A97E' : '#F5F2EB',
                     fontWeight: activeCategory === item ? 700 : 500,
                     padding: '11px 12px', fontSize: '0.9rem',
                     textDecoration: 'none', borderRadius: 8,
-                    background: activeCategory === item ? '#EFF6FF' : 'transparent',
+                    background: activeCategory === item ? 'rgba(200, 169, 126, 0.14)' : 'transparent',
                     transition: 'background 0.15s',
-                    fontFamily: "'Manrope', sans-serif",
+                    fontFamily: "'Plus Jakarta Sans', sans-serif",
                   }}>{item}</a>
               ))}
             </div>

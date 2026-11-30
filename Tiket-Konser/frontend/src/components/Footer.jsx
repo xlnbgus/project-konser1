@@ -1,21 +1,23 @@
+import sonataLogo from '../assets/sonata-logo.png'
+
 export default function Footer() {
   return (
-    <footer style={{ background: '#F4F5F7', borderTop: '1px solid #E5E7EB' }}>
+    <footer style={{ background: '#1A2542', borderTop: '1px solid #E5E0D5', color: '#F5F2EB' }}>
 
       {/* Newsletter */}
-      <div style={{ borderBottom: '1px solid #E5E7EB', background: '#FFFFFF' }}>
+      <div style={{ borderBottom: '1px solid #E5E0D5', background: '#F5F2EB' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '48px 24px' }}>
           <div className="newsletter-row reveal">
             <div>
               <h3 style={{
-                color: '#111827',
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontWeight: 700, fontSize: '1.2rem', marginBottom: 6, letterSpacing: '-0.02em',
+                color: '#1A2542',
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontWeight: 700, fontSize: '1.35rem', marginBottom: 6, letterSpacing: '-0.01em',
               }}>
-                Info Event &amp; Festival Terkini
+                Info Konser &amp; Festival Musik Terkini
               </h3>
-              <p style={{ color: '#4B5563', fontSize: '0.875rem', lineHeight: 1.6, margin: 0 }}>
-                Jadwal konser terbaru, presale festival, dan voucher diskon langsung ke emailmu
+              <p style={{ color: '#5A657D', fontSize: '0.875rem', lineHeight: 1.6, margin: 0 }}>
+                Jadwal konser terbaru, presale festival musik, dan penawaran eksklusif langsung ke emailmu
               </p>
             </div>
             <div style={{ display: 'flex', gap: 10, flex: '1 1 auto', maxWidth: 400 }}>
@@ -25,13 +27,13 @@ export default function Footer() {
                 style={{
                   flex: 1, padding: '11px 16px', borderRadius: 8,
                   background: '#FFFFFF',
-                  border: '1px solid #E5E7EB',
-                  color: '#111827', fontSize: '0.875rem', outline: 'none',
-                  fontFamily: "'Manrope', sans-serif",
+                  border: '1px solid #E5E0D5',
+                  color: '#1A2542', fontSize: '0.875rem', outline: 'none',
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
                   transition: 'border-color 0.2s',
                 }}
-                onFocus={e => e.target.style.borderColor = '#0066CC'}
-                onBlur={e => e.target.style.borderColor = '#E5E7EB'}
+                onFocus={e => e.target.style.borderColor = '#1A2542'}
+                onBlur={e => e.target.style.borderColor = '#E5E0D5'}
               />
               <button className="btn-primary" style={{ flexShrink: 0, padding: '11px 22px' }}>Langganan</button>
             </div>
@@ -45,21 +47,29 @@ export default function Footer() {
           {/* Brand */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 8,
-                background: '#0066CC',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                flexShrink: 0,
+              <img
+                src={sonataLogo}
+                alt="sonata"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 8,
+                  objectFit: 'cover',
+                  border: '1px solid rgba(200, 169, 126, 0.35)',
+                }}
+              />
+              <span style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontWeight: 600,
+                fontSize: '1.25rem',
+                letterSpacing: '0.16em',
+                color: '#F5F2EB',
+                textTransform: 'lowercase',
               }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 19V6l12-3v13"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="16" r="3"/>
-                </svg>
-              </div>
-              <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: '1.1rem', color: '#111827' }}>
-                Konser<span style={{ color: '#0066CC' }}>Ku</span>
+                sonata
               </span>
             </div>
-            <p style={{ color: '#4B5563', fontSize: '0.84rem', lineHeight: 1.65, marginBottom: 20, maxWidth: 240 }}>
+            <p style={{ color: 'rgba(245, 242, 235, 0.72)', fontSize: '0.84rem', lineHeight: 1.65, marginBottom: 20, maxWidth: 240 }}>
               Platform resmi pemesanan tiket festival musik dan konser paling lengkap, aman, dan terpercaya di Indonesia.
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -70,15 +80,15 @@ export default function Footer() {
               ].map(s => (
                 <a key={s.icon} href="#" style={{
                   width: 32, height: 32, borderRadius: 8,
-                  background: '#FFFFFF',
-                  border: '1px solid #E5E7EB',
+                  background: 'rgba(245, 242, 235, 0.08)',
+                  border: '1px solid rgba(200, 169, 126, 0.25)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   textDecoration: 'none', transition: 'all 0.2s',
                 }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = '#0066CC'; e.currentTarget.style.background = '#EFF6FF' }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E7EB'; e.currentTarget.style.background = '#FFFFFF' }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = '#C8A97E'; e.currentTarget.style.background = 'rgba(200, 169, 126, 0.2)' }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(200, 169, 126, 0.25)'; e.currentTarget.style.background = 'rgba(245, 242, 235, 0.08)' }}
                 >
-                  <svg width="13" height="13" fill="#4B5563" viewBox="0 0 24 24"><path d={s.path} /></svg>
+                  <svg width="13" height="13" fill="#F5F2EB" viewBox="0 0 24 24"><path d={s.path} /></svg>
                 </a>
               ))}
             </div>
@@ -87,7 +97,7 @@ export default function Footer() {
           {/* Link columns */}
           {[
             {
-              title: 'Kategori Event',
+              title: 'Konser & Festival',
               links: [
                 { name: 'Synchronize Festival', href: '#top-events' },
                 { name: 'We The Fest', href: '#top-events' },
@@ -108,7 +118,7 @@ export default function Footer() {
               ]
             },
             {
-              title: 'Tentang KonserKu',
+              title: 'Tentang sonata',
               links: [
                 { name: 'Tentang Kami', href: '#tentang-kami' },
                 { name: 'Mitra Promotor', href: '#promotor' },
@@ -119,11 +129,11 @@ export default function Footer() {
             },
           ].map(col => (
             <div key={col.title}>
-              <h4 style={{ color: '#111827', fontWeight: 700, fontSize: '0.86rem', marginBottom: 18, letterSpacing: '-0.01em', fontFamily: "'Space Grotesk', sans-serif" }}>{col.title}</h4>
+              <h4 style={{ color: '#F5F2EB', fontWeight: 700, fontSize: '0.88rem', marginBottom: 18, letterSpacing: '0.02em', fontFamily: "'Playfair Display', Georgia, serif" }}>{col.title}</h4>
               {col.links.map(link => (
-                <a key={link.name} href={link.href} className="footer-link" style={{ display: 'block', color: '#4B5563', textDecoration: 'none', fontSize: '0.82rem', marginBottom: 10, transition: 'color 0.2s' }}
-                  onMouseEnter={e => e.currentTarget.style.color = '#0066CC'}
-                  onMouseLeave={e => e.currentTarget.style.color = '#4B5563'}
+                <a key={link.name} href={link.href} className="footer-link" style={{ display: 'block', color: 'rgba(245, 242, 235, 0.72)', textDecoration: 'none', fontSize: '0.82rem', marginBottom: 10, transition: 'color 0.2s' }}
+                  onMouseEnter={e => e.currentTarget.style.color = '#C8A97E'}
+                  onMouseLeave={e => e.currentTarget.style.color = 'rgba(245, 242, 235, 0.72)'}
                 >
                   {link.name}
                 </a>
@@ -134,24 +144,24 @@ export default function Footer() {
       </div>
 
       {/* Bottom bar */}
-      <div style={{ borderTop: '1px solid #E5E7EB', padding: '20px 24px', background: '#FFFFFF' }}>
+      <div style={{ borderTop: '1px solid rgba(200, 169, 126, 0.2)', padding: '20px 24px', background: '#141D35' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
-          <p style={{ color: '#6B6E7A', fontSize: '0.76rem', margin: 0 }}>© 2026 KonserKu Indonesia. Hak cipta dilindungi undang-undang.</p>
+          <p style={{ color: 'rgba(245, 242, 235, 0.65)', fontSize: '0.76rem', margin: 0 }}>© 2026 sonata Indonesia. Hak cipta dilindungi undang-undang.</p>
           <div style={{ display: 'flex', gap: 20 }}>
             {['Syarat & Ketentuan','Kebijakan Privasi','Keamanan Pembayaran'].map(l => (
-              <a key={l} href="#" style={{ color: '#6B6E7A', fontSize: '0.76rem', textDecoration: 'none', transition: 'color 0.2s' }}
-                onMouseEnter={e => e.currentTarget.style.color = '#0066CC'}
-                onMouseLeave={e => e.currentTarget.style.color = '#6B6E7A'}
+              <a key={l} href="#" style={{ color: 'rgba(245, 242, 235, 0.65)', fontSize: '0.76rem', textDecoration: 'none', transition: 'color 0.2s' }}
+                onMouseEnter={e => e.currentTarget.style.color = '#C8A97E'}
+                onMouseLeave={e => e.currentTarget.style.color = 'rgba(245, 242, 235, 0.65)'}
               >{l}</a>
             ))}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ color: '#6B6E7A', fontSize: '0.73rem' }}>Pembayaran:</span>
+            <span style={{ color: 'rgba(245, 242, 235, 0.65)', fontSize: '0.73rem' }}>Pembayaran:</span>
             {['QRIS','BCA','Mandiri','GoPay','Visa'].map((p, i) => (
               <span key={i} style={{
                 padding: '3px 8px', borderRadius: 4, fontSize: '0.7rem', fontWeight: 600,
-                background: '#F3F4F6', border: '1px solid #E5E7EB',
-                color: '#4B5563', fontFamily: "'Space Grotesk', sans-serif",
+                background: 'rgba(245, 242, 235, 0.08)', border: '1px solid rgba(200, 169, 126, 0.25)',
+                color: '#F5F2EB', fontFamily: "'Plus Jakarta Sans', sans-serif",
               }}>{p}</span>
             ))}
           </div>

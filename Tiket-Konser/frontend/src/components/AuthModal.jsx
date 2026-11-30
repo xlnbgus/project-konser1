@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { showToast } from './Toast'
+import sonataLogo from '../assets/sonata-logo.png'
 
 export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
+  const navigate = useNavigate()
   const [tab, setTab] = useState('login') // 'login' | 'register'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -49,6 +52,23 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
     }, 600)
   }
 
+  const handleDemoRoleLogin = (role) => {
+    const isSuper = role === 'super_admin'
+    const user = {
+      name: isSuper ? 'Super Admin sonata' : 'Admin Operasional',
+      email: isSuper ? 'superadmin@sonata.id' : 'admin@sonata.id',
+      phone: '08123456789',
+      role,
+    }
+    localStorage.setItem('user_session', JSON.stringify(user))
+    localStorage.setItem('sonata_admin_role', role)
+    localStorage.setItem('token', 'admin-demo-token')
+    showToast(`Masuk sebagai ${isSuper ? 'Super Admin' : 'Admin'}`)
+    if (onAuthSuccess) onAuthSuccess(user)
+    onClose()
+    navigate('/admin')
+  }
+
   return (
     <div
       style={{
@@ -68,36 +88,48 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
       <div
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E5E7EB',
+          border: '1px solid #E5E0D5',
           borderRadius: 16,
           width: '100%',
           maxWidth: 440,
           overflow: 'hidden',
-          boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
+          boxShadow: '0 20px 25px -5px rgba(26,37,66,0.16), 0 10px 10px -5px rgba(26,37,66,0.06)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Brand Header */}
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '14px 20px', background: '#1A2542', color: '#F5F2EB',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img src={sonataLogo} alt="sonata" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
+            <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.1rem', letterSpacing: '0.16em', fontWeight: 600 }}>sonata</span>
+          </div>
+          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', color: '#C8A97E', fontSize: 18, cursor: 'pointer' }}>×</button>
+        </div>
+
         {/* Header Tabs */}
         <div
           style={{
             display: 'flex',
-            borderBottom: '1px solid #E5E7EB',
-            background: '#F9FAFB',
+            borderBottom: '1px solid #E5E0D5',
+            background: '#F5F2EB',
           }}
         >
           <button
             onClick={() => setTab('login')}
             style={{
               flex: 1,
-              padding: '16px',
+              padding: '14px',
               background: tab === 'login' ? '#FFFFFF' : 'transparent',
               border: 'none',
-              borderBottom: tab === 'login' ? '2px solid #0066CC' : '2px solid transparent',
-              color: tab === 'login' ? '#111827' : '#6B7280',
+              borderBottom: tab === 'login' ? '2px solid #1A2542' : '2px solid transparent',
+              color: tab === 'login' ? '#1A2542' : '#5A657D',
               fontWeight: 700,
               fontSize: '0.88rem',
               cursor: 'pointer',
-              fontFamily: "'Space Grotesk', sans-serif",
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
               transition: 'all 0.2s',
             }}
           >
@@ -191,27 +223,64 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
                   marginTop: 8,
                   padding: '12px',
                   borderRadius: 8,
-                  background: '#0066CC',
-                  color: '#fff',
+                  background: '#1A2542',
+                  color: '#F5F2EB',
                   border: 'none',
                   fontSize: '0.88rem',
                   fontWeight: 700,
                   cursor: loading ? 'not-allowed' : 'pointer',
-                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
                   opacity: loading ? 0.7 : 1,
                   transition: 'background 0.2s',
                 }}
               >
-                {loading ? 'Memverifikasi...' : 'Masuk ke KonserKu'}
+                {loading ? 'Memverifikasi...' : 'Masuk ke sonata'}
               </button>
 
+              {/* Demo Admin & Super Admin Quick Access */}
+              <div style={{
+                marginTop: 8,
+                padding: '12px',
+                borderRadius: 10,
+                background: '#F5F2EB',
+                border: '1px solid #E5E0D5',
+              }}>
+                <p style={{ fontSize: '0.72rem', fontWeight: 700, color: '#5A657D', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Akses Cepat Dashboard Demo
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleDemoRoleLogin('admin')}
+                    style={{
+                      padding: '8px 10px', borderRadius: 8,
+                      background: '#FFFFFF', border: '1px solid #E5E0D5',
+                      color: '#1A2542', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
+                    }}
+                  >
+                    Demo Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDemoRoleLogin('super_admin')}
+                    style={{
+                      padding: '8px 10px', borderRadius: 8,
+                      background: '#1A2542', border: '1px solid #1A2542',
+                      color: '#C8A97E', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
+                    }}
+                  >
+                    Demo Super Admin
+                  </button>
+                </div>
+              </div>
+
               <div style={{ textAlign: 'center', marginTop: 8 }}>
-                <span style={{ fontSize: '0.76rem', color: '#6B6E7A' }}>
+                <span style={{ fontSize: '0.76rem', color: '#5A657D' }}>
                   Belum punya akun?{' '}
                   <button
                     type="button"
                     onClick={() => setTab('register')}
-                    style={{ background: 'none', border: 'none', color: '#0066CC', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    style={{ background: 'none', border: 'none', color: '#1A2542', fontWeight: 700, cursor: 'pointer', padding: 0 }}
                   >
                     Daftar sekarang
                   </button>

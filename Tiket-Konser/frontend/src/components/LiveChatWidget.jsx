@@ -5,7 +5,7 @@ export default function LiveChatWidget() {
   const [messages, setMessages] = useState([
     {
       sender: 'cs',
-      text: 'Halo! Selamat datang di KonserKu. Ada yang bisa kami bantu terkait tiket konser atau pembayaran?',
+      text: 'Halo! Selamat datang di sonata. Ada yang bisa kami bantu terkait tiket konser atau pembayaran?',
       time: 'Baru saja',
     },
   ])
@@ -64,18 +64,18 @@ export default function LiveChatWidget() {
           <button
             onClick={() => setIsOpen(true)}
             style={{
-              background: '#0066CC',
-              color: '#fff',
-              border: 'none',
+              background: '#1A2542',
+              color: '#F5F2EB',
+              border: '1px solid #C8A97E',
               borderRadius: 30,
               padding: '12px 20px',
               display: 'flex',
               alignItems: 'center',
               gap: 10,
               cursor: 'pointer',
-              boxShadow: '0 8px 24px rgba(0, 102, 204, 0.3)',
+              boxShadow: '0 8px 24px rgba(26, 37, 66, 0.32)',
               transition: 'transform 0.2s, background 0.2s',
-              fontFamily: "'Space Grotesk', sans-serif",
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
               fontWeight: 700,
               fontSize: '0.84rem',
             }}
@@ -87,11 +87,11 @@ export default function LiveChatWidget() {
                 width: 8,
                 height: 8,
                 borderRadius: '50%',
-                background: '#10B981',
-                boxShadow: '0 0 6px #10B981',
+                background: '#C8A97E',
+                boxShadow: '0 0 6px #C8A97E',
               }}
             />
-            <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <svg width="18" height="18" fill="none" stroke="#F5F2EB" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
             </svg>
             <span>Live Chat / WA</span>
@@ -152,7 +152,7 @@ export default function LiveChatWidget() {
                       fontFamily: "'Space Grotesk', sans-serif",
                     }}
                   >
-                    Support KonserKu
+                    Support sonata
                   </h4>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#059669' }} />
@@ -163,7 +163,7 @@ export default function LiveChatWidget() {
 
               <div style={{ display: 'flex', gap: 8 }}>
                 <a
-                  href="https://wa.me/6281234567890?text=Halo%20KonserKu,%20saya%20butuh%20bantuan%20terkait%20tiket%20konser"
+                  href="https://wa.me/6281234567890?text=Halo%20sonata,%20saya%20butuh%20bantuan%20terkait%20tiket%20konser"
                   target="_blank"
                   rel="noreferrer"
                   title="Buka WhatsApp Langsung"

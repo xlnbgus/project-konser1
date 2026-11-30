@@ -1,1246 +1,1291 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import sonataLogo from '../assets/sonata-logo.png'
+import { showToast } from '../components/Toast'
+import {
+  GENRE_OPTIONS,
+  INITIAL_EVENTS,
+  INITIAL_PROMOS,
+  INITIAL_TICKETS,
+  INITIAL_ORDERS,
+  INITIAL_ACCOUNTS,
+  INITIAL_PAYOUTS,
+  INITIAL_GLOBAL_SETTINGS,
+  INITIAL_AUDIT_LOGS,
+} from '../data/adminSeed'
 
-// ─── Constants ─────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'sonata_dashboard_state_v1'
+const formatRp = (n) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`
 
-const TABS = [
-  { id: 'overview',   label: 'Overview',  icon: '📊' },
-  { id: 'events',     label: 'Events',    icon: '🎪' },
-  { id: 'promos',     label: 'Promos',    icon: '🏷️' },
-  { id: 'categories', label: 'Kategori',  icon: '🎫' },
-  { id: 'artists',    label: 'Artis',     icon: '🎤' },
-  { id: 'orders',     label: 'Pesanan',   icon: '📦' },
-  { id: 'sales',      label: 'Penjualan', icon: '💰' },
-]
-
-const INIT_EVENT    = { title: '', description: '', date: '', location: '', price: '', category: '', organizer: '', status: 'available' }
-const INIT_PROMO    = { code: '', title: '', description: '', discountPercent: '', expires: '' }
-const INIT_CATEGORY = { name: '', description: '', quota: '', priceAdjustment: '' }
-const INIT_ARTIST   = { name: '', genre: '', status: 'active' }
-
-const DEMO_ORDERS   = [
-  { id: 'd1', eventTitle: 'Weekend Festival', paymentMethod: 'e-wallet', total: 500000, status: 'pending', quantity: 2 },
-  { id: 'd2', eventTitle: 'Indie Night',       paymentMethod: 'transfer', total: 360000, status: 'paid',    quantity: 1 },
-]
-const DEMO_EVENTS   = [
-  { id: 1, title: 'Weekend Festival', description: 'Konser akbar', date: '2026-09-12', location: 'Jakarta',  price: 250000, category: 'Pop',    organizer: 'PT Events', status: 'available' },
-  { id: 2, title: 'Indie Night',       description: 'Malam indie',  date: '2026-09-25', location: 'Bandung', price: 180000, category: 'Indie',   organizer: 'Indie Co', status: 'available' },
-]
-const DEMO_PROMOS   = [
-  { id: 1, code: 'EARLYBIRD30', title: 'Early Bird',    description: 'Diskon awal',   discountPercent: 30, expires: '2026-08-01' },
-  { id: 2, code: 'NEWUSER2026', title: 'Pengguna Baru', description: 'Untuk member baru', discountPercent: 10, expires: '2026-12-31' },
-]
-const DEMO_CATS     = [
-  { id: 1, name: 'VIP',     description: 'Area depan panggung', quota: 120, priceAdjustment: 500000 },
-  { id: 2, name: 'Regular', description: 'Area tribun utama',   quota: 300, priceAdjustment: 0 },
-]
-const DEMO_ARTISTS  = [
-  { id: 1, name: 'Ari Lasso', genre: 'Pop',  status: 'active' },
-  { id: 2, name: 'RAN',       genre: 'Rock', status: 'active' },
-]
-const DEMO_ANALYTICS = { totalOrders: 2, paidOrders: 1, pendingOrders: 1, totalRevenue: 860000, soldTickets: 3, salesOpen: true }
-const DEMO_SALES     = { isSalesOpen: true }
-
-// ─── Styles ────────────────────────────────────────────────────────────────────
-
-const S = {
-  input: {
-    width: '100%', boxSizing: 'border-box', padding: '10px 14px',
-    borderRadius: 8, border: '1px solid #D1D5DB',
-    background: '#FFFFFF', color: '#111827',
-    fontSize: '0.875rem', outline: 'none',
-    fontFamily: "'Manrope', sans-serif",
-  },
-  select: {
-    width: '100%', boxSizing: 'border-box', padding: '10px 14px',
-    borderRadius: 8, border: '1px solid #D1D5DB',
-    background: '#FFFFFF', color: '#111827',
-    fontSize: '0.875rem', outline: 'none', cursor: 'pointer',
-    fontFamily: "'Manrope', sans-serif",
-  },
-  textarea: {
-    width: '100%', boxSizing: 'border-box', padding: '10px 14px',
-    borderRadius: 8, border: '1px solid #D1D5DB',
-    background: '#FFFFFF', color: '#111827',
-    fontSize: '0.875rem', outline: 'none', resize: 'vertical', minHeight: 72,
-    fontFamily: "'Manrope', sans-serif",
-  },
-  card: {
-    background: '#FFFFFF', border: '1px solid #E5E7EB',
-    borderRadius: 12, padding: '20px',
-  },
-  section: {
-    background: '#FFFFFF', border: '1px solid #E5E7EB',
-    borderRadius: 14, padding: '24px',
-  },
-  btnPrimary: (color) => ({
-    border: 'none', borderRadius: 8, padding: '10px 18px',
-    background: color || '#0066CC',
-    color: '#fff', cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem',
-    display: 'inline-flex', alignItems: 'center', gap: 6,
-    fontFamily: "'Space Grotesk', sans-serif",
-  }),
-  btnGhost: {
-    border: '1px solid #E5E7EB', borderRadius: 8, padding: '7px 12px',
-    background: '#F9FAFB', color: '#4B5563',
-    cursor: 'pointer', fontSize: '0.82rem', fontWeight: 500,
-    fontFamily: "'Manrope', sans-serif",
-  },
-  btnDanger: {
-    border: '1px solid #FECACA', borderRadius: 8, padding: '7px 12px',
-    background: '#FEE2E2', color: '#DC2626',
-    cursor: 'pointer', fontSize: '0.82rem', fontWeight: 500,
-    fontFamily: "'Manrope', sans-serif",
-  },
-  label: {
-    display: 'block', color: '#4B5563', fontSize: '0.72rem',
-    fontWeight: 700, marginBottom: 6, letterSpacing: '0.08em', textTransform: 'uppercase',
-    fontFamily: "'Space Grotesk', sans-serif",
-  },
-  statCard: (color) => ({
-    background: '#FFFFFF', border: `1px solid ${color ? color + '44' : '#E5E7EB'}`,
-    borderRadius: 12, padding: '20px', position: 'relative', overflow: 'hidden',
-  }),
-  row: {
-    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-    gap: 12, padding: '13px 15px', borderRadius: 8,
-    background: '#FFFFFF', border: '1px solid #E5E7EB',
-  },
-}
-
-// ─── Sub-components ────────────────────────────────────────────────────────────
-
-function Modal({ title, onClose, onSubmit, children, submitLabel, submitColor }) {
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(17,24,39,0.4)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: 20, zIndex: 100,
-    }}>
-      <div style={{
-        width: '100%', maxWidth: 520, background: '#FFFFFF',
-        borderRadius: 14, padding: '28px 24px',
-        border: '1px solid #E5E7EB',
-        boxShadow: '0 20px 45px rgba(0,0,0,0.1)',
-        maxHeight: '90vh', overflowY: 'auto',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#111827', fontFamily: "'Space Grotesk', sans-serif" }}>{title}</h3>
-          <button onClick={onClose} style={{
-            border: 'none', background: '#F3F4F6', color: '#4B5563',
-            cursor: 'pointer', borderRadius: 6, width: 28, height: 28,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>✕</button>
-        </div>
-        <form onSubmit={onSubmit} style={{ display: 'grid', gap: 14 }}>
-          {children}
-          <button type="submit" style={{
-            ...S.btnPrimary(submitColor || '#0066CC'),
-            justifyContent: 'center', padding: '12px', marginTop: 4,
-          }}>
-            {submitLabel || 'Simpan'}
-          </button>
-        </form>
-      </div>
-    </div>
-  )
-}
-
-function Field({ label, children }) {
-  return (
-    <div>
-      {label && <label style={S.label}>{label}</label>}
-      {children}
-    </div>
-  )
-}
-
-function Badge({ status }) {
-  const map = {
-    pending:   { bg: '#FEF3C7', color: '#D97706', text: 'Pending'   },
-    paid:      { bg: '#D1FAE5', color: '#059669', text: 'Paid'      },
-    verified:  { bg: '#EFF6FF', color: '#0066CC', text: 'Verified'  },
-    cancelled: { bg: '#FEE2E2', color: '#DC2626', text: 'Cancelled' },
-    active:    { bg: '#D1FAE5', color: '#059669', text: 'Active'    },
-    inactive:  { bg: '#F3F4F6', color: '#6B7280', text: 'Inactive'  },
-    available: { bg: '#EFF6FF', color: '#0066CC', text: 'Available' },
-    soldout:   { bg: '#FEE2E2', color: '#DC2626', text: 'Sold Out'  },
+function loadSaved(key, fallback) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw)
+    return parsed[key] !== undefined ? parsed[key] : fallback
+  } catch {
+    return fallback
   }
-  const s = map[status] || map.pending
+}
+
+const ADMIN_MENUS = [
+  { id: 'overview', label: 'Ringkasan', icon: '📊' },
+  { id: 'events', label: 'Konser & Festival', icon: '🎵' },
+  { id: 'promos', label: 'Manajemen Promo', icon: '🏷️' },
+  { id: 'checkin', label: 'Scan & Check-in', icon: '📱' },
+  { id: 'orders', label: 'Daftar Pesanan', icon: '🧾' },
+]
+
+const SUPER_ADMIN_MENUS = [
+  { id: 'accounts', label: 'Akun & Role', icon: '👥' },
+  { id: 'finance', label: 'Keuangan & Payout', icon: '💰' },
+  { id: 'settings', label: 'Pengaturan Global', icon: '⚙️' },
+  { id: 'audit', label: 'Audit Log', icon: '📜' },
+]
+
+const cardStyle = {
+  background: '#FFFFFF',
+  border: '1px solid #E5E0D5',
+  borderRadius: 12,
+  boxShadow: '0 2px 8px rgba(26, 37, 66, 0.04)',
+}
+
+const inputStyle = {
+  width: '100%',
+  padding: '10px 12px',
+  borderRadius: 8,
+  border: '1px solid #E5E0D5',
+  background: '#FFFFFF',
+  color: '#1A2542',
+  fontSize: '0.86rem',
+  outline: 'none',
+  fontFamily: "'Plus Jakarta Sans', sans-serif",
+}
+
+const btnPrimary = {
+  padding: '9px 18px',
+  borderRadius: 8,
+  background: '#1A2542',
+  color: '#F5F2EB',
+  border: 'none',
+  fontSize: '0.84rem',
+  fontWeight: 700,
+  cursor: 'pointer',
+  fontFamily: "'Plus Jakarta Sans', sans-serif",
+}
+
+const btnOutline = {
+  padding: '8px 14px',
+  borderRadius: 8,
+  background: '#FFFFFF',
+  color: '#1A2542',
+  border: '1px solid #E5E0D5',
+  fontSize: '0.82rem',
+  fontWeight: 600,
+  cursor: 'pointer',
+  fontFamily: "'Plus Jakarta Sans', sans-serif",
+}
+
+function StatusBadge({ text }) {
+  const map = {
+    Lunas: { bg: '#D1FAE5', color: '#065F46', border: '#A7F3D0' },
+    Disetujui: { bg: '#D1FAE5', color: '#065F46', border: '#A7F3D0' },
+    Valid: { bg: '#D1FAE5', color: '#065F46', border: '#A7F3D0' },
+    Aktif: { bg: '#D1FAE5', color: '#065F46', border: '#A7F3D0' },
+    Pending: { bg: '#F7F1E6', color: '#9A733E', border: '#E5D3B3' },
+    Menunggu: { bg: '#F7F1E6', color: '#9A733E', border: '#E5D3B3' },
+    'Sudah Dipakai': { bg: '#F7F1E6', color: '#9A733E', border: '#E5D3B3' },
+    Dibatalkan: { bg: '#FEE2E2', color: '#B91C1C', border: '#FECACA' },
+    Ditolak: { bg: '#FEE2E2', color: '#B91C1C', border: '#FECACA' },
+    Nonaktif: { bg: '#F3F4F6', color: '#5A657D', border: '#E5E0D5' },
+  }
+  const st = map[text] || { bg: '#F5F2EB', color: '#1A2542', border: '#E5E0D5' }
   return (
     <span style={{
-      padding: '3px 10px', borderRadius: 999, background: s.bg,
-      color: s.color, fontSize: '0.73rem', fontWeight: 700, letterSpacing: '0.03em',
-    }}>{s.text}</span>
-  )
-}
-
-function Toast({ message, type }) {
-  if (!message) return null
-  const colors = {
-    success: { bg: '#D1FAE5', border: '#A7F3D0', color: '#059669', icon: '✅' },
-    error:   { bg: '#FEE2E2', border: '#FECACA', color: '#DC2626', icon: '❌' },
-    warn:    { bg: '#FEF3C7', border: '#FDE68A', color: '#D97706', icon: '💡' },
-  }
-  const c = colors[type] || colors.success
-  return (
-    <div style={{
-      margin: '16px 28px 0', padding: '12px 16px', borderRadius: 12,
-      background: c.bg, border: `1px solid ${c.border}`, color: c.color,
-      fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: 10,
+      display: 'inline-block',
+      padding: '3px 10px',
+      borderRadius: 6,
+      fontSize: '0.72rem',
+      fontWeight: 700,
+      background: st.bg,
+      color: st.color,
+      border: `1px solid ${st.border}`,
+      whiteSpace: 'nowrap',
     }}>
-      <span>{c.icon}</span> {message}
-    </div>
+      {text}
+    </span>
   )
 }
-
-// ─── Fetch helper ──────────────────────────────────────────────────────────────
-
-async function apiFetch(url, options = {}) {
-  const token = localStorage.getItem('token') || ''
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-    ...(options.headers || {}),
-  }
-  const res = await fetch(url, { ...options, headers })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`)
-  return data
-}
-
-// ─── Main Component ────────────────────────────────────────────────────────────
 
 export default function HomeAdminPage() {
   const navigate = useNavigate()
 
-  // Data
-  const [events,     setEvents]     = useState(DEMO_EVENTS)
-  const [promos,     setPromos]     = useState(DEMO_PROMOS)
-  const [categories, setCategories] = useState(DEMO_CATS)
-  const [artists,    setArtists]    = useState(DEMO_ARTISTS)
-  const [orders,     setOrders]     = useState(DEMO_ORDERS)
-  const [analytics,  setAnalytics]  = useState(DEMO_ANALYTICS)
-  const [sales,      setSales]      = useState(DEMO_SALES)
+  const [role, setRole] = useState(() => localStorage.getItem('sonata_admin_role') || 'super_admin')
+  const [activeTab, setActiveTab] = useState('overview')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
 
-  // UI
-  const [activeTab,    setActiveTab]    = useState('overview')
-  const [sidebarOpen,  setSidebarOpen]  = useState(true)
-  const [loading,      setLoading]      = useState(true)
-  const [search,       setSearch]       = useState('')
-  const [toast,        setToast]        = useState({ message: '', type: 'success' })
-  const [profileOpen,  setProfileOpen]  = useState(false)
+  // Persistent dashboard state
+  const [events, setEvents] = useState(() => loadSaved('events', INITIAL_EVENTS))
+  const [promos, setPromos] = useState(() => loadSaved('promos', INITIAL_PROMOS))
+  const [tickets, setTickets] = useState(() => loadSaved('tickets', INITIAL_TICKETS))
+  const [orders, setOrders] = useState(() => loadSaved('orders', INITIAL_ORDERS))
+  const [accounts, setAccounts] = useState(() => loadSaved('accounts', INITIAL_ACCOUNTS))
+  const [payouts, setPayouts] = useState(() => loadSaved('payouts', INITIAL_PAYOUTS))
+  const [globalSettings, setGlobalSettings] = useState(() => loadSaved('globalSettings', INITIAL_GLOBAL_SETTINGS))
+  const [auditLogs, setAuditLogs] = useState(() => loadSaved('auditLogs', INITIAL_AUDIT_LOGS))
 
-  // Modals
-  const [eventModal,    setEventModal]    = useState(false)
-  const [promoModal,    setPromoModal]    = useState(false)
-  const [catModal,      setCatModal]      = useState(false)
-  const [artistModal,   setArtistModal]   = useState(false)
+  // UI states
+  const [eventModalOpen, setEventModalOpen] = useState(false)
+  const [editingEvent, setEditingEvent] = useState(null)
+  const [eventForm, setEventForm] = useState({ title: '', genre: 'Pop', date: '', venue: '', quota: 100, price: 500000, organizer: '' })
 
-  // Forms
-  const [eventForm,    setEventForm]    = useState(INIT_EVENT)
-  const [promoForm,    setPromoForm]    = useState(INIT_PROMO)
-  const [catForm,      setCatForm]      = useState(INIT_CATEGORY)
-  const [artistForm,   setArtistForm]   = useState(INIT_ARTIST)
+  const [scanInput, setScanInput] = useState('')
+  const [scanResult, setScanResult] = useState(null)
 
-  // Editing IDs
-  const [editEventId,  setEditEventId]  = useState(null)
-  const [editPromoId,  setEditPromoId]  = useState(null)
-  const [editCatId,    setEditCatId]    = useState(null)
-  const [editArtistId, setEditArtistId] = useState(null)
+  const [orderFilter, setOrderFilter] = useState('Semua')
 
-  const user = useMemo(() => {
-    try { return JSON.parse(localStorage.getItem('user') || '{}') } catch { return {} }
+  const [accountModalOpen, setAccountModalOpen] = useState(false)
+  const [accountForm, setAccountForm] = useState({ name: '', email: '', role: 'Admin', org: 'sonata HQ' })
+
+  const [newPromoter, setNewPromoter] = useState('')
+
+  useEffect(() => {
+    const handleSync = () => {
+      setEvents(loadSaved('events', INITIAL_EVENTS))
+      setPromos(loadSaved('promos', INITIAL_PROMOS))
+      setTickets(loadSaved('tickets', INITIAL_TICKETS))
+      setOrders(loadSaved('orders', INITIAL_ORDERS))
+      setAuditLogs(loadSaved('auditLogs', INITIAL_AUDIT_LOGS))
+    }
+    window.addEventListener('sonata:sync', handleSync)
+    window.addEventListener('storage', handleSync)
+    return () => {
+      window.removeEventListener('sonata:sync', handleSync)
+      window.removeEventListener('storage', handleSync)
+    }
   }, [])
 
-  const notify = (message, type = 'success') => {
-    setToast({ message, type })
-    setTimeout(() => setToast({ message: '', type: 'success' }), 4000)
-  }
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ events, promos, tickets, orders, accounts, payouts, globalSettings, auditLogs })
+    )
+  }, [events, promos, tickets, orders, accounts, payouts, globalSettings, auditLogs])
 
-  // ── Fetch all data ─────────────────────────────────────────────────────────
-
-  const fetchAll = async () => {
-    const token = localStorage.getItem('token') || ''
-    if (!token) { navigate('/login'); return }
-    setLoading(true)
-    try {
-      const [ev, pr, ca, ar, or_, an, sa] = await Promise.all([
-        apiFetch('/api/admin/events'),
-        apiFetch('/api/admin/promos'),
-        apiFetch('/api/admin/categories'),
-        apiFetch('/api/admin/artists'),
-        apiFetch('/api/admin/orders'),
-        apiFetch('/api/admin/analytics'),
-        apiFetch('/api/admin/sales'),
-      ])
-      setEvents(ev.events           || DEMO_EVENTS)
-      setPromos(pr.promos           || DEMO_PROMOS)
-      setCategories(ca.categories   || DEMO_CATS)
-      setArtists(ar.artists         || DEMO_ARTISTS)
-      setOrders(or_.orders          || DEMO_ORDERS)
-      setAnalytics(an.analytics     || DEMO_ANALYTICS)
-      setSales(sa.sales             || DEMO_SALES)
-    } catch {
-      notify('Menggunakan data demo — backend tidak tersedia', 'warn')
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    localStorage.setItem('sonata_admin_role', role)
+    if (role === 'admin' && SUPER_ADMIN_MENUS.some((m) => m.id === activeTab)) {
+      setActiveTab('overview')
     }
+  }, [role, activeTab])
+
+  const appendLog = (action) => {
+    const now = new Date()
+    const time = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const actor = role === 'super_admin' ? 'Nabilah Putri' : 'Raka Mahendra'
+    const roleLabel = role === 'super_admin' ? 'Super Admin' : 'Admin'
+    setAuditLogs((prev) => [{ id: Date.now(), time, user: actor, role: roleLabel, action }, ...prev])
   }
 
-  useEffect(() => { fetchAll() }, [])
-
-  const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    navigate('/login')
-  }
-
-  // ── CRUD Events ────────────────────────────────────────────────────────────
-
+  // Event CRUD handlers
   const openAddEvent = () => {
-    setEditEventId(null)
-    setEventForm(INIT_EVENT)
-    setEventModal(true)
+    setEditingEvent(null)
+    setEventForm({ title: '', genre: 'Pop', date: '2026-11-20', venue: '', quota: 250, price: 500000, organizer: '' })
+    setEventModalOpen(true)
   }
+
   const openEditEvent = (ev) => {
-    setEditEventId(ev.id)
-    setEventForm({
-      title:       ev.title       || '',
-      description: ev.description || '',
-      date:        ev.date        || '',
-      location:    ev.location    || '',
-      price:       ev.price       || 0,
-      category:    ev.category    || '',
-      organizer:   ev.organizer   || '',
-      status:      ev.status      || 'available',
-    })
-    setEventModal(true)
+    setEditingEvent(ev)
+    setEventForm({ ...ev })
+    setEventModalOpen(true)
   }
-  const submitEvent = async (e) => {
+
+  const handleSaveEvent = (e) => {
     e.preventDefault()
-    const payload = {
-      title:       eventForm.title       || '',
-      description: eventForm.description || '',
-      date:        eventForm.date        || '',
-      location:    eventForm.location    || '',
-      price:       Number(eventForm.price) || 0,
-      category:    eventForm.category    || 'Umum',
-      organizer:   eventForm.organizer   || '',
-      status:      eventForm.status      || 'available',
+    if (editingEvent) {
+      setEvents((prev) => prev.map((item) => (item.id === editingEvent.id ? { ...eventForm, id: editingEvent.id, quota: Number(eventForm.quota), price: Number(eventForm.price) } : item)))
+      appendLog(`Mengubah data konser ${eventForm.title}`)
+      showToast(`Konser "${eventForm.title}" berhasil diperbarui.`)
+    } else {
+      const created = { ...eventForm, id: Date.now(), quota: Number(eventForm.quota), price: Number(eventForm.price) }
+      setEvents((prev) => [created, ...prev])
+      appendLog(`Menambahkan konser baru ${eventForm.title}`)
+      showToast(`Konser "${eventForm.title}" berhasil ditambahkan.`)
     }
-    try {
-      if (editEventId) {
-        await apiFetch(`/api/admin/events/${editEventId}`, { method: 'PUT', body: JSON.stringify(payload) })
-      } else {
-        await apiFetch('/api/admin/events', { method: 'POST', body: JSON.stringify(payload) })
-      }
-      setEventModal(false)
-      notify(editEventId ? 'Event diperbarui' : 'Event ditambahkan')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menyimpan event', 'error')
-    }
+    setEventModalOpen(false)
   }
-  const deleteEvent = async (id) => {
-    if (!confirm('Hapus event ini?')) return
-    try {
-      await apiFetch(`/api/admin/events/${id}`, { method: 'DELETE' })
-      notify('Event dihapus')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menghapus event', 'error')
+
+  const handleDeleteEvent = (ev) => {
+    setEvents((prev) => prev.filter((item) => item.id !== ev.id))
+    appendLog(`Menghapus konser ${ev.title}`)
+    showToast(`Konser "${ev.title}" dihapus.`)
+  }
+
+  // Promo toggle
+  const handleTogglePromo = (promo) => {
+    setPromos((prev) => prev.map((p) => (p.id === promo.id ? { ...p, active: !p.active } : p)))
+    appendLog(`${!promo.active ? 'Mengaktifkan' : 'Menonaktifkan'} promo ${promo.title}`)
+    showToast(`Promo "${promo.title}" ${!promo.active ? 'diaktifkan' : 'dinonaktifkan'}.`)
+  }
+
+  // Ticket Scan & Check-in
+  const handleCheckTicket = (e) => {
+    e?.preventDefault()
+    const q = scanInput.trim().toUpperCase()
+    if (!q) return
+    const found = tickets.find((t) => t.code.toUpperCase() === q)
+    if (!found) {
+      setScanResult({ status: 'Tidak Ditemukan', code: q })
+    } else {
+      setScanResult(found)
     }
   }
 
-  // ── CRUD Promos ────────────────────────────────────────────────────────────
-
-  const openAddPromo = () => { setEditPromoId(null); setPromoForm(INIT_PROMO); setPromoModal(true) }
-  const openEditPromo = (p) => {
-    setEditPromoId(p.id)
-    setPromoForm({
-      code:            p.code            || '',
-      title:           p.title           || '',
-      description:     p.description     || '',
-      discountPercent: p.discountPercent || 0,
-      expires:         p.expires         || '',
-    })
-    setPromoModal(true)
+  const handleConfirmCheckin = () => {
+    if (!scanResult || scanResult.status !== 'Valid') return
+    setTickets((prev) => prev.map((t) => (t.code === scanResult.code ? { ...t, status: 'Sudah Dipakai' } : t)))
+    setScanResult({ ...scanResult, status: 'Sudah Dipakai' })
+    appendLog(`Mengkonfirmasi check-in tiket ${scanResult.code} (${scanResult.event})`)
+    showToast(`Check-in berhasil untuk tiket ${scanResult.code}!`)
   }
-  const submitPromo = async (e) => {
+
+  // Order Resend
+  const handleResendTicket = (order) => {
+    appendLog(`Mengirim ulang e-tiket ${order.id} ke ${order.email}`)
+    showToast(`E-tiket untuk ${order.id} dikirim ulang ke ${order.email}.`)
+  }
+
+  // Super Admin: Accounts
+  const handleAddAccount = (e) => {
     e.preventDefault()
-    const payload = {
-      code:            promoForm.code            || '',
-      title:           promoForm.title           || '',
-      description:     promoForm.description     || '',
-      discountPercent: Number(promoForm.discountPercent) || 0,
-      expires:         promoForm.expires         || '',
-    }
-    try {
-      if (editPromoId) {
-        await apiFetch(`/api/admin/promos/${editPromoId}`, { method: 'PUT', body: JSON.stringify(payload) })
-      } else {
-        await apiFetch('/api/admin/promos', { method: 'POST', body: JSON.stringify(payload) })
-      }
-      setPromoModal(false)
-      notify(editPromoId ? 'Promo diperbarui' : 'Promo ditambahkan')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menyimpan promo', 'error')
-    }
-  }
-  const deletePromo = async (id) => {
-    if (!confirm('Hapus promo ini?')) return
-    try {
-      await apiFetch(`/api/admin/promos/${id}`, { method: 'DELETE' })
-      notify('Promo dihapus')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menghapus promo', 'error')
-    }
+    const created = { ...accountForm, id: Date.now(), active: true }
+    setAccounts((prev) => [created, ...prev])
+    appendLog(`Menambahkan akun ${accountForm.role}: ${accountForm.name}`)
+    showToast(`Akun ${accountForm.name} berhasil ditambahkan.`)
+    setAccountForm({ name: '', email: '', role: 'Admin', org: 'sonata HQ' })
+    setAccountModalOpen(false)
   }
 
-  // ── CRUD Categories ────────────────────────────────────────────────────────
-
-  const openAddCat = () => { setEditCatId(null); setCatForm(INIT_CATEGORY); setCatModal(true) }
-  const openEditCat = (c) => {
-    setEditCatId(c.id)
-    setCatForm({
-      name:            c.name            || '',
-      description:     c.description     || '',
-      quota:           c.quota           || 0,
-      priceAdjustment: c.priceAdjustment || 0,
-    })
-    setCatModal(true)
-  }
-  const submitCat = async (e) => {
-    e.preventDefault()
-    const payload = {
-      name:            catForm.name            || '',
-      description:     catForm.description     || '',
-      quota:           Number(catForm.quota)           || 0,
-      priceAdjustment: Number(catForm.priceAdjustment) || 0,
-    }
-    try {
-      if (editCatId) {
-        await apiFetch(`/api/admin/categories/${editCatId}`, { method: 'PUT', body: JSON.stringify(payload) })
-      } else {
-        await apiFetch('/api/admin/categories', { method: 'POST', body: JSON.stringify(payload) })
-      }
-      setCatModal(false)
-      notify(editCatId ? 'Kategori diperbarui' : 'Kategori ditambahkan')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menyimpan kategori', 'error')
-    }
-  }
-  const deleteCat = async (id) => {
-    if (!confirm('Hapus kategori ini?')) return
-    try {
-      await apiFetch(`/api/admin/categories/${id}`, { method: 'DELETE' })
-      notify('Kategori dihapus')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menghapus kategori', 'error')
-    }
+  const handleRoleChange = (acc, newRole) => {
+    setAccounts((prev) => prev.map((a) => (a.id === acc.id ? { ...a, role: newRole } : a)))
+    appendLog(`Mengubah role ${acc.name} menjadi ${newRole}`)
+    showToast(`Role ${acc.name} diubah menjadi ${newRole}.`)
   }
 
-  // ── CRUD Artists ───────────────────────────────────────────────────────────
-
-  const openAddArtist = () => { setEditArtistId(null); setArtistForm(INIT_ARTIST); setArtistModal(true) }
-  const openEditArtist = (a) => {
-    setEditArtistId(a.id)
-    setArtistForm({
-      name:   a.name   || '',
-      genre:  a.genre  || '',
-      status: a.status || 'active',
-    })
-    setArtistModal(true)
-  }
-  const submitArtist = async (e) => {
-    e.preventDefault()
-    const payload = {
-      name:   artistForm.name   || '',
-      genre:  artistForm.genre  || '',
-      status: artistForm.status || 'active',
-    }
-    try {
-      if (editArtistId) {
-        await apiFetch(`/api/admin/artists/${editArtistId}`, { method: 'PUT', body: JSON.stringify(payload) })
-      } else {
-        await apiFetch('/api/admin/artists', { method: 'POST', body: JSON.stringify(payload) })
-      }
-      setArtistModal(false)
-      notify(editArtistId ? 'Artis diperbarui' : 'Artis ditambahkan')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menyimpan artis', 'error')
-    }
-  }
-  const deleteArtist = async (id) => {
-    if (!confirm('Hapus artis ini?')) return
-    try {
-      await apiFetch(`/api/admin/artists/${id}`, { method: 'DELETE' })
-      notify('Artis dihapus')
-      fetchAll()
-    } catch (err) {
-      notify(err.message || 'Gagal menghapus artis', 'error')
-    }
+  const handleToggleAccount = (acc) => {
+    setAccounts((prev) => prev.map((a) => (a.id === acc.id ? { ...a, active: !a.active } : a)))
+    appendLog(`${!acc.active ? 'Mengaktifkan' : 'Menonaktifkan'} akun ${acc.name}`)
+    showToast(`Akun ${acc.name} ${!acc.active ? 'diaktifkan' : 'dinonaktifkan'}.`)
   }
 
-  // ── Orders ─────────────────────────────────────────────────────────────────
-
-  const updateOrderStatus = async (id, status) => {
-    try {
-      const prev = orders.find(o => String(o.id) === String(id))
-      const res = await apiFetch(`/api/admin/orders/${id}/status`, {
-        method: 'PATCH', body: JSON.stringify({ status }),
-      })
-      setOrders(cur => cur.map(o =>
-        String(o.id) === String(res.order?.id || id) ? { ...o, status } : o
-      ))
-      // update total revenue lokal: kurangi jika cancelled, tambah jika dari cancelled ke paid/verified
-      setAnalytics(cur => {
-        const total = Number(prev?.total || 0)
-        let rev = Number(cur.totalRevenue || 0)
-        const wasPaid = ['paid', 'verified'].includes(prev?.status)
-        const nowPaid = ['paid', 'verified'].includes(status)
-        const nowCancelled = status === 'cancelled'
-        if (wasPaid && nowCancelled) rev = Math.max(0, rev - total)
-        if (!wasPaid && nowPaid) rev = rev + total
-        return { ...cur, totalRevenue: rev }
-      })
-      notify('Status pesanan diperbarui')
-    } catch (err) {
-      notify(err.message || 'Gagal mengubah status', 'error')
-    }
+  // Super Admin: Payouts
+  const handlePayoutAction = (payout, nextStatus) => {
+    setPayouts((prev) => prev.map((p) => (p.id === payout.id ? { ...p, status: nextStatus } : p)))
+    appendLog(`${nextStatus === 'Disetujui' ? 'Menyetujui' : 'Menolak'} pencairan dana ${payout.promoter} (${formatRp(payout.amount)})`)
+    showToast(`Payout ${payout.id} (${payout.promoter}) ${nextStatus.toLowerCase()}.`)
   }
 
-  const deleteOrder = async (id) => {
-    if (!confirm('Hapus pesanan ini? Tindakan tidak bisa dibatalkan.')) return
-    try {
-      await apiFetch(`/api/admin/orders/${id}`, { method: 'DELETE' })
-      setOrders(cur => cur.filter(o => String(o.id) !== String(id)))
-      setAnalytics(cur => ({
-        ...cur,
-        totalOrders: Math.max(0, (cur.totalOrders || 0) - 1),
-      }))
-      notify('Pesanan dihapus')
-    } catch (err) {
-      notify(err.message || 'Gagal menghapus pesanan', 'error')
-    }
-  }
+  // Computed stats (starting from 0)
+  const totalTicketsSold = orders.filter((o) => o.status === 'Lunas').reduce((acc, o) => acc + Number(o.qty || 0), 0)
+  const checkinCountToday = tickets.filter((t) => t.status === 'Sudah Dipakai').length
+  const pendingOrdersCount = orders.filter((o) => o.status === 'Pending').length
+  const totalPlatformRevenue = orders.filter((o) => o.status === 'Lunas').reduce((sum, o) => sum + Number(o.total || 0), 0)
 
-  // ── Sales ──────────────────────────────────────────────────────────────────
-
-  const toggleSales = async () => {
-    const newVal = !sales.isSalesOpen
-    try {
-      const res = await apiFetch('/api/admin/sales', {
-        method: 'POST', body: JSON.stringify({ isSalesOpen: newVal }),
-      })
-      setSales(res.sales || { isSalesOpen: newVal })
-      notify(`Penjualan ${newVal ? 'dibuka' : 'ditutup'}`)
-    } catch (err) {
-      notify(err.message || 'Gagal mengubah status penjualan', 'error')
-    }
-  }
-
-  // ── Filtered lists ─────────────────────────────────────────────────────────
-
-  const q = search.toLowerCase()
-  const fEvents  = events.filter(e => [e.title, e.location, e.category].join(' ').toLowerCase().includes(q))
-  const fPromos  = promos.filter(p => [p.code, p.title, p.description].join(' ').toLowerCase().includes(q))
-  const fCats    = categories.filter(c => [c.name, c.description].join(' ').toLowerCase().includes(q))
-  const fArtists = artists.filter(a => [a.name, a.genre, a.status].join(' ').toLowerCase().includes(q))
-  const fOrders  = orders.filter(o => [o.eventTitle, o.paymentMethod, o.status].join(' ').toLowerCase().includes(q))
-
-  const SW = sidebarOpen ? 240 : 64
-
-  // ── Render ─────────────────────────────────────────────────────────────────
+  const visibleMenus = role === 'super_admin' ? [...ADMIN_MENUS, ...SUPER_ADMIN_MENUS] : ADMIN_MENUS
+  const filteredOrders = orderFilter === 'Semua' ? orders : orders.filter((o) => o.status === orderFilter)
 
   return (
-    <div style={{
-      display: 'flex', minHeight: '100vh',
-      background: '#F4F5F7', color: '#111827',
-      fontFamily: "'Manrope', sans-serif",
-    }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: '#F5F2EB', color: '#1A2542', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+      {/* Mobile Backdrop */}
+      {mobileDrawerOpen && (
+        <div
+          onClick={() => setMobileDrawerOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(26,37,66,0.45)', zIndex: 40 }}
+        />
+      )}
 
-      {/* ──────────── SIDEBAR ──────────── */}
-      <aside style={{
-        width: SW, minHeight: '100vh', flexShrink: 0,
-        background: '#FFFFFF', borderRight: '1px solid #E5E7EB',
-        position: 'sticky', top: 0, height: '100vh',
-        display: 'flex', flexDirection: 'column',
-        transition: 'width 0.22s ease', overflow: 'hidden',
-      }}>
-
-        {/* Logo row */}
+      {/* Left Sidebar (#1A2542) */}
+      <aside
+        className={`admin-sidebar ${mobileDrawerOpen ? 'drawer-open' : ''}`}
+        style={{
+          width: sidebarCollapsed ? 76 : 256,
+          background: '#1A2542',
+          color: '#F5F2EB',
+          display: 'flex',
+          flexDirection: 'column',
+          flexShrink: 0,
+          borderRight: '1px solid rgba(200, 169, 126, 0.2)',
+          transition: 'width 0.25s ease, transform 0.25s ease',
+          zIndex: 50,
+        }}
+      >
+        {/* Brand Header */}
         <div style={{
-          padding: '18px 14px', display: 'flex', alignItems: 'center',
-          gap: 10, borderBottom: '1px solid #E5E7EB', flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+          padding: '18px 16px',
+          borderBottom: '1px solid rgba(200, 169, 126, 0.18)',
         }}>
-          <div style={{
-            width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-            background: '#0066CC',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 19V6l12-3v13"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="16" r="3"/>
-            </svg>
+          <div
+            onClick={() => navigate('/')}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
+            title="Kembali ke Website Utama"
+          >
+            <img src={sonataLogo} alt="sonata" style={{ width: 34, height: 34, borderRadius: 8, objectFit: 'cover', border: '1px solid rgba(200, 169, 126, 0.4)' }} />
+            {!sidebarCollapsed && (
+              <div>
+                <div style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 600, letterSpacing: '0.16em', color: '#F5F2EB', lineHeight: 1 }}>
+                  sonata
+                </div>
+                <div style={{ fontSize: '0.65rem', color: '#C8A97E', letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 3 }}>
+                  {role === 'super_admin' ? 'Super Admin' : 'Admin Panel'}
+                </div>
+              </div>
+            )}
           </div>
-          {sidebarOpen && (
-            <span style={{ fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', fontFamily: "'Space Grotesk', sans-serif", color: '#111827' }}>
-              Konser<span style={{ color: '#0066CC' }}>Ku</span>
-            </span>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              className="desktop-collapse-btn"
+              title="Perkecil Sidebar"
+              style={{ background: 'rgba(245,242,235,0.08)', border: 'none', color: '#C8A97E', borderRadius: 6, width: 28, height: 28, cursor: 'pointer' }}
+            >
+              ‹
+            </button>
           )}
-          <button onClick={() => setSidebarOpen(o => !o)} style={{
-            marginLeft: 'auto', border: 'none', background: '#F3F4F6',
-            color: '#4B5563', cursor: 'pointer', borderRadius: 6, width: 26, height: 26,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 11, flexShrink: 0,
-          }}>
-            {sidebarOpen ? '◀' : '▶'}
-          </button>
         </div>
 
-        {/* Nav tabs */}
-        <nav style={{ flex: 1, padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 3, overflowY: 'auto' }}>
-          {TABS.map(tab => {
-            const active = activeTab === tab.id
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(false)}
+            className="desktop-collapse-btn"
+            title="Perluas Sidebar"
+            style={{ margin: '10px auto 0', background: 'rgba(245,242,235,0.08)', border: 'none', color: '#C8A97E', borderRadius: 6, width: 36, height: 28, cursor: 'pointer' }}
+          >
+            ›
+          </button>
+        )}
+
+        {/* Navigation Links */}
+        <div style={{ flex: 1, padding: '16px 12px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {!sidebarCollapsed && (
+            <div style={{ fontSize: '0.66rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(245,242,235,0.45)', padding: '6px 10px' }}>
+              Operasional Event
+            </div>
+          )}
+          {ADMIN_MENUS.map((m) => {
+            const active = activeTab === m.id
             return (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
-                display: 'flex', alignItems: 'center',
-                gap: 10, padding: sidebarOpen ? '10px 12px' : '10px',
-                borderRadius: 8, border: 'none', cursor: 'pointer', textAlign: 'left',
-                background: active ? '#EFF6FF' : 'transparent',
-                color: active ? '#0066CC' : '#4B5563',
-                borderLeft: active ? '3px solid #0066CC' : '3px solid transparent',
-                transition: 'all 0.15s', width: '100%',
-                justifyContent: sidebarOpen ? 'flex-start' : 'center',
-                fontFamily: "'Space Grotesk', sans-serif",
-              }}>
-                <span style={{ fontSize: 16, flexShrink: 0 }}>{tab.icon}</span>
-                {sidebarOpen && (
-                  <span style={{ fontWeight: active ? 700 : 500, fontSize: '0.86rem', whiteSpace: 'nowrap' }}>
-                    {tab.label}
-                  </span>
-                )}
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => { setActiveTab(m.id); setMobileDrawerOpen(false) }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                  gap: 10,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  border: 'none',
+                  borderLeft: active ? '3px solid #C8A97E' : '3px solid transparent',
+                  background: active ? 'rgba(200, 169, 126, 0.16)' : 'transparent',
+                  color: active ? '#C8A97E' : 'rgba(245, 242, 235, 0.82)',
+                  fontWeight: active ? 700 : 500,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <span>{m.icon}</span>
+                {!sidebarCollapsed && <span>{m.label}</span>}
               </button>
             )
           })}
-        </nav>
 
-        {/* User & logout */}
+          {role === 'super_admin' && (
+            <>
+              {!sidebarCollapsed && (
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#C8A97E', padding: '14px 10px 6px' }}>
+                  Kontrol Super Admin
+                </div>
+              )}
+              {SUPER_ADMIN_MENUS.map((m) => {
+                const active = activeTab === m.id
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => { setActiveTab(m.id); setMobileDrawerOpen(false) }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                      gap: 10,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: 'none',
+                      borderLeft: active ? '3px solid #C8A97E' : '3px solid transparent',
+                      background: active ? 'rgba(200, 169, 126, 0.16)' : 'transparent',
+                      color: active ? '#C8A97E' : 'rgba(245, 242, 235, 0.82)',
+                      fontWeight: active ? 700 : 500,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <span>{m.icon}</span>
+                    {!sidebarCollapsed && <span>{m.label}</span>}
+                  </button>
+                )
+              })}
+            </>
+          )}
+        </div>
+
+        {/* Footer action */}
+        <div style={{ padding: '14px 12px', borderTop: '1px solid rgba(200, 169, 126, 0.18)' }}>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            style={{
+              width: '100%',
+              padding: '9px 12px',
+              borderRadius: 8,
+              background: 'rgba(245, 242, 235, 0.08)',
+              border: '1px solid rgba(200, 169, 126, 0.25)',
+              color: '#F5F2EB',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {sidebarCollapsed ? '🏠' : '← Halaman Utama'}
+          </button>
+        </div>
       </aside>
 
-      {/* ──────────── MAIN CONTENT ──────────── */}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-
-        {/* Sticky header */}
+      {/* Main Content Area */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        {/* Top Bar */}
         <header style={{
-          padding: '14px 28px', borderBottom: '1px solid #E5E7EB',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-          background: 'rgba(255,255,255,0.96)', backdropFilter: 'blur(12px)',
-          position: 'sticky', top: 0, zIndex: 10, flexWrap: 'wrap',
+          background: '#FFFFFF',
+          borderBottom: '1px solid #E5E0D5',
+          padding: '14px 24px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 14,
+          flexWrap: 'wrap',
         }}>
-          <div>
-            <p style={{ margin: 0, color: '#0066CC', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
-              Admin Panel
-            </p>
-            <h1 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, lineHeight: 1.3, color: '#111827', fontFamily: "'Space Grotesk', sans-serif" }}>
-              {TABS.find(t => t.id === activeTab)?.icon}{' '}
-              {TABS.find(t => t.id === activeTab)?.label}
-            </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)}
+              className="mobile-drawer-btn"
+              style={{ ...btnOutline, padding: '7px 10px' }}
+            >
+              ☰
+            </button>
+            <div>
+              <h1 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.35rem', fontWeight: 700, color: '#1A2542', margin: 0 }}>
+                {visibleMenus.find((m) => m.id === activeTab)?.label || 'Dashboard'}
+              </h1>
+              <p style={{ fontSize: '0.76rem', color: '#5A657D', margin: 0 }}>
+                Portal manajemen konser musik &amp; festival resmi sonata
+              </p>
+            </div>
           </div>
+
+          {/* Role Simulator Switcher */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Cari..."
-              style={{ ...S.input, width: 200, padding: '8px 14px' }}
-            />
-            {/* Avatar + dropdown profil */}
-            <div style={{ position: 'relative' }}>
-              <div
-                onClick={() => setProfileOpen(o => !o)}
-                style={{
-                  width: 34, height: 34, borderRadius: 8, flexShrink: 0,
-                  background: '#0066CC', color: '#fff', fontWeight: 700,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 14, cursor: 'pointer',
-                  border: profileOpen ? '2px solid #004C99' : '1px solid #0066CC',
-                  transition: 'border 0.2s',
-                  fontFamily: "'Space Grotesk', sans-serif",
-                }}
-              >
-                {(user.name || user.email || 'A')[0].toUpperCase()}
-              </div>
-
-              {profileOpen && (
-                <>
-                  {/* overlay tutup dropdown */}
-                  <div
-                    style={{ position: 'fixed', inset: 0, zIndex: 49 }}
-                    onClick={() => setProfileOpen(false)}
-                  />
-                  <div style={{
-                    position: 'absolute', top: 44, right: 0, zIndex: 50,
-                    width: 240, borderRadius: 14,
-                    background: '#FFFFFF', border: '1px solid #E5E7EB',
-                    boxShadow: '0 16px 48px rgba(0,0,0,0.1)',
-                    overflow: 'hidden',
-                  }}>
-                    {/* Info user */}
-                    <div style={{
-                      padding: '16px 16px 12px',
-                      borderBottom: '1px solid #E5E7EB',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                        <div style={{
-                          width: 40, height: 40, borderRadius: 10, flexShrink: 0,
-                          background: '#0066CC',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 18, fontWeight: 700, color: '#fff',
-                        }}>
-                          {(user.name || user.email || 'A')[0].toUpperCase()}
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <p style={{ margin: 0, fontWeight: 700, fontSize: '0.88rem', color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {user.name || 'Admin'}
-                          </p>
-                          <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#6B7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {user.email || '—'}
-                          </p>
-                        </div>
-                      </div>
-                      <div style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 5,
-                        padding: '3px 10px', borderRadius: 99,
-                        background: '#EFF6FF', border: '1px solid #BFDBFE',
-                      }}>
-                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0066CC', display: 'inline-block' }} />
-                        <span style={{ color: '#0066CC', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                          Admin
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Menu items */}
-                    <div style={{ padding: '8px' }}>
-                      <button
-                        onClick={() => { setActiveTab('overview'); setProfileOpen(false) }}
-                        style={{
-                          width: '100%', textAlign: 'left', border: 'none', borderRadius: 8,
-                          padding: '9px 12px', background: 'transparent', color: '#4B5563',
-                          cursor: 'pointer', fontSize: '0.83rem', display: 'flex', alignItems: 'center', gap: 8,
-                          transition: 'background 0.15s',
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                      >
-                        📊 Overview
-                      </button>
-                      <button
-                        onClick={() => { setActiveTab('sales'); setProfileOpen(false) }}
-                        style={{
-                          width: '100%', textAlign: 'left', border: 'none', borderRadius: 8,
-                          padding: '9px 12px', background: 'transparent', color: '#4B5563',
-                          cursor: 'pointer', fontSize: '0.83rem', display: 'flex', alignItems: 'center', gap: 8,
-                          transition: 'background 0.15s',
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                      >
-                        💰 Penjualan
-                      </button>
-                    </div>
-
-                    <div style={{ padding: '8px', borderTop: '1px solid #E5E7EB' }}>
-                      <button
-                        onClick={() => { handleLogout(); setProfileOpen(false) }}
-                        style={{
-                          width: '100%', textAlign: 'left', border: 'none', borderRadius: 8,
-                          padding: '9px 12px', background: 'transparent', color: '#DC2626',
-                          cursor: 'pointer', fontSize: '0.83rem', display: 'flex', alignItems: 'center', gap: 8,
-                          transition: 'background 0.15s',
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#FEE2E2'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                      >
-                        🚪 Logout
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
+            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#5A657D', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Simulasi Role:
+            </span>
+            <div style={{ display: 'flex', background: '#F5F2EB', border: '1px solid #E5E0D5', borderRadius: 8, padding: 3 }}>
+              {[
+                { id: 'admin', label: 'Admin' },
+                { id: 'super_admin', label: 'Super Admin' },
+              ].map((r) => {
+                const isActive = role === r.id
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      setRole(r.id)
+                      showToast(`Mode role beralih ke ${r.label}`)
+                    }}
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: isActive ? '#1A2542' : 'transparent',
+                      color: isActive ? '#C8A97E' : '#5A657D',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      transition: 'all 0.15s',
+                    }}
+                  >
+                    {r.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
         </header>
 
-        {/* Toast notification */}
-        <Toast message={toast.message} type={toast.type} />
+        {/* Tab Body */}
+        <main style={{ padding: 24, maxWidth: 1280, width: '100%', margin: '0 auto' }}>
 
-        {/* Page body */}
-        <div style={{ padding: '24px 28px', flex: 1 }}>
-
-          {/* ──────── OVERVIEW ──────── */}
+          {/* 1. OVERVIEW */}
           {activeTab === 'overview' && (
-            <div style={{ display: 'grid', gap: 22 }}>
-              {/* Stats */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
                 {[
-                  { label: 'Total Pesanan',    value: analytics.totalOrders   || 0,  icon: '📦', color: '#0066CC' },
-                  { label: 'Sudah Dibayar',    value: analytics.paidOrders    || 0,  icon: '✅', color: '#059669' },
-                  { label: 'Menunggu',         value: analytics.pendingOrders || 0,  icon: '⏳', color: '#D97706' },
-                  { label: 'Total Pendapatan', value: `Rp ${Number(analytics.totalRevenue || 0).toLocaleString('id-ID')}`, icon: '💰', color: '#0066CC' },
-                  { label: 'Tiket Terjual',   value: analytics.soldTickets   || 0,  icon: '🎫', color: '#0066CC' },
-                  { label: 'Status Penjualan', value: sales.isSalesOpen !== false ? 'Buka' : 'Tutup', icon: '🔔', color: sales.isSalesOpen !== false ? '#059669' : '#DC2626' },
-                ].map(item => (
-                  <div key={item.label} style={S.statCard(item.color)}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-                      <p style={{ margin: 0, color: '#6B7280', fontSize: '0.78rem', fontWeight: 600 }}>{item.label}</p>
-                      <span style={{ fontSize: 20, opacity: 0.8 }}>{item.icon}</span>
+                  { label: 'Total Tiket Terjual', val: totalTicketsSold.toLocaleString('id-ID'), sub: '+12% minggu ini' },
+                  { label: 'Event Aktif', val: events.length, sub: 'Khusus konser & festival musik' },
+                  { label: 'Total Check-in Hari Ini', val: checkinCountToday, sub: 'Terverifikasi gate scanner' },
+                  { label: 'Pesanan Pending', val: pendingOrdersCount, sub: 'Menunggu konfirmasi bayar' },
+                ].map((stat) => (
+                  <div key={stat.label} style={{ ...cardStyle, padding: 20 }}>
+                    <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#5A657D', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                      {stat.label}
                     </div>
-                    <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: item.color, wordBreak: 'break-word' }}>{item.value}</h2>
+                    <div style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '2rem', fontWeight: 700, color: '#1A2542', lineHeight: 1.1 }}>
+                      {stat.val}
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: '#9A733E', fontWeight: 600, marginTop: 6 }}>
+                      {stat.sub}
+                    </div>
                   </div>
                 ))}
               </div>
 
-              {/* Summary tables */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 16 }}>
-                <div style={S.section}>
-                  <h3 style={{ margin: '0 0 16px', fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>🎪 Event Terbaru</h3>
-                  {events.slice(0, 4).map(ev => (
-                    <div key={ev.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #E5E7EB' }}>
-                      <div>
-                        <p style={{ margin: 0, fontWeight: 600, fontSize: '0.875rem', color: '#111827' }}>{ev.title || '—'}</p>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#6B7280' }}>{ev.date || '—'} · {ev.location || '—'}</p>
-                      </div>
-                      <span style={{ fontSize: '0.8rem', color: '#0066CC', fontWeight: 700, flexShrink: 0, marginLeft: 8 }}>
-                        Rp {Number(ev.price || 0).toLocaleString('id-ID')}
-                      </span>
-                    </div>
-                  ))}
-                  {events.length === 0 && <p style={{ color: '#6B7280', fontSize: '0.85rem' }}>Belum ada event.</p>}
+              <div style={{ ...cardStyle, padding: 22 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                  <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>
+                    Transaksi Terbaru
+                  </h2>
+                  <button type="button" onClick={() => setActiveTab('orders')} style={btnOutline}>
+                    Lihat Semua Pesanan →
+                  </button>
                 </div>
-
-                <div style={S.section}>
-                  <h3 style={{ margin: '0 0 16px', fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>📦 Pesanan Terbaru</h3>
-                  {orders.slice(0, 4).map(o => (
-                    <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #E5E7EB' }}>
-                      <div>
-                        <p style={{ margin: 0, fontWeight: 600, fontSize: '0.875rem', color: '#111827' }}>{o.eventTitle || o.eventId || '—'}</p>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#6B7280' }}>{o.paymentMethod || '—'}</p>
-                      </div>
-                      <Badge status={o.status || 'pending'} />
-                    </div>
-                  ))}
-                  {orders.length === 0 && <p style={{ color: '#6B7280', fontSize: '0.85rem' }}>Belum ada pesanan.</p>}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ──────── EVENTS ──────── */}
-          {activeTab === 'events' && (
-            <div style={S.section}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111827' }}>
-                  Kelola Event <span style={{ color: '#6B7280', fontWeight: 400 }}>({fEvents.length})</span>
-                </h3>
-                <button onClick={openAddEvent} style={S.btnPrimary('#0066CC')}>+ Tambah Event</button>
-              </div>
-              {loading ? (
-                <p style={{ color: '#6B7280', textAlign: 'center', padding: '40px 0' }}>Memuat...</p>
-              ) : fEvents.length === 0 ? (
-                <p style={{ color: '#6B7280', textAlign: 'center', padding: '40px 0' }}>Tidak ada event.</p>
-              ) : (
-                <div style={{ display: 'grid', gap: 10 }}>
-                  {fEvents.map(ev => (
-                    <div key={ev.id} style={S.row}
-                      onMouseEnter={e => e.currentTarget.style.borderColor = '#0066CC'}
-                      onMouseLeave={e => e.currentTarget.style.borderColor = '#E5E7EB'}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <p style={{ margin: 0, fontWeight: 600, fontSize: '0.9rem', color: '#111827' }}>{ev.title || '—'}</p>
-                        <p style={{ margin: '3px 0 0', fontSize: '0.77rem', color: '#6B7280' }}>
-                          📅 {ev.date || '—'} &nbsp;·&nbsp; 📍 {ev.location || '—'} &nbsp;·&nbsp;
-                          <span style={{ color: '#0066CC', fontWeight: 600 }}>Rp {Number(ev.price || 0).toLocaleString('id-ID')}</span>
-                          &nbsp;·&nbsp; <Badge status={ev.status || 'available'} />
-                        </p>
-                      </div>
-                      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                        <button onClick={() => openEditEvent(ev)} style={S.btnGhost}>✏️ Edit</button>
-                        <button onClick={() => deleteEvent(ev.id)} style={S.btnDanger}>🗑️</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── PROMOS ──────── */}
-          {activeTab === 'promos' && (
-            <div style={S.section}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111827' }}>
-                  Kelola Promo <span style={{ color: '#6B7280', fontWeight: 400 }}>({fPromos.length})</span>
-                </h3>
-                <button onClick={openAddPromo} style={S.btnPrimary('#0066CC')}>+ Tambah Promo</button>
-              </div>
-              {fPromos.length === 0 ? (
-                <p style={{ color: '#6B7280', textAlign: 'center', padding: '40px 0' }}>Tidak ada promo.</p>
-              ) : (
-                <div style={{ display: 'grid', gap: 10 }}>
-                  {fPromos.map(p => (
-                    <div key={p.id} style={S.row}
-                      onMouseEnter={e => e.currentTarget.style.borderColor = '#0066CC'}
-                      onMouseLeave={e => e.currentTarget.style.borderColor = '#E5E7EB'}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                          <p style={{ margin: 0, fontWeight: 700, fontSize: '0.9rem', color: '#0066CC' }}>{p.code || '—'}</p>
-                          <span style={{ fontSize: '0.8rem', color: '#111827', fontWeight: 500 }}>{p.title || '—'}</span>
-                        </div>
-                        <p style={{ margin: '3px 0 0', fontSize: '0.77rem', color: '#6B7280' }}>
-                          Diskon {p.discountPercent || 0}% &nbsp;·&nbsp; Berlaku s/d {p.expires || '—'}
-                        </p>
-                      </div>
-                      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                        <button onClick={() => openEditPromo(p)} style={S.btnGhost}>✏️ Edit</button>
-                        <button onClick={() => deletePromo(p.id)} style={S.btnDanger}>🗑️</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── CATEGORIES ──────── */}
-          {activeTab === 'categories' && (
-            <div style={S.section}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111827' }}>
-                  Kelola Kategori Tiket <span style={{ color: '#6B7280', fontWeight: 400 }}>({fCats.length})</span>
-                </h3>
-                <button onClick={openAddCat} style={S.btnPrimary('#0066CC')}>+ Tambah Kategori</button>
-              </div>
-              {fCats.length === 0 ? (
-                <p style={{ color: '#6B7280', textAlign: 'center', padding: '40px 0' }}>Tidak ada kategori.</p>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 14 }}>
-                  {fCats.map(c => (
-                    <div key={c.id} style={{ ...S.card, border: '1px solid #E5E7EB' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                        <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0066CC' }}>{c.name || '—'}</h4>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button onClick={() => openEditCat(c)} style={S.btnGhost}>✏️</button>
-                          <button onClick={() => deleteCat(c.id)} style={S.btnDanger}>🗑️</button>
-                        </div>
-                      </div>
-                      <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: '#4B5563' }}>{c.description || '—'}</p>
-                      <div style={{ display: 'flex', gap: 16, fontSize: '0.8rem', color: '#6B7280' }}>
-                        <span>Kuota: <b style={{ color: '#111827' }}>{c.quota || 0}</b></span>
-                        <span>Adj: <b style={{ color: '#0066CC' }}>+Rp {Number(c.priceAdjustment || 0).toLocaleString('id-ID')}</b></span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── ARTISTS ──────── */}
-          {activeTab === 'artists' && (
-            <div style={S.section}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111827' }}>
-                  Kelola Artis <span style={{ color: '#6B7280', fontWeight: 400 }}>({fArtists.length})</span>
-                </h3>
-                <button onClick={openAddArtist} style={S.btnPrimary('#0066CC')}>+ Tambah Artis</button>
-              </div>
-              {fArtists.length === 0 ? (
-                <p style={{ color: '#6B7280', textAlign: 'center', padding: '40px 0' }}>Tidak ada artis.</p>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 14 }}>
-                  {fArtists.map(a => (
-                    <div key={a.id} style={{ ...S.card, border: '1px solid #E5E7EB', textAlign: 'center' }}>
-                      <div style={{
-                        width: 56, height: 56, borderRadius: '50%', margin: '0 auto 12px',
-                        background: '#EFF6FF', color: '#0066CC',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24,
-                      }}>🎤</div>
-                      <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>{a.name || '—'}</p>
-                      <p style={{ margin: '0 0 10px', fontSize: '0.8rem', color: '#6B7280' }}>{a.genre || '—'}</p>
-                      <Badge status={a.status || 'active'} />
-                      <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'center' }}>
-                        <button onClick={() => openEditArtist(a)} style={S.btnGhost}>✏️ Edit</button>
-                        <button onClick={() => deleteArtist(a.id)} style={S.btnDanger}>🗑️</button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── ORDERS ──────── */}
-          {activeTab === 'orders' && (
-            <div style={S.section}>
-              <h3 style={{ margin: '0 0 20px', fontSize: '1rem', fontWeight: 700, color: '#111827' }}>
-                Daftar Pesanan <span style={{ color: '#6B7280', fontWeight: 400 }}>({fOrders.length})</span>
-              </h3>
-              {fOrders.length === 0 ? (
-                <p style={{ color: '#6B7280', textAlign: 'center', padding: '40px 0' }}>Tidak ada pesanan.</p>
-              ) : (
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
                     <thead>
-                      <tr style={{ borderBottom: '1px solid #E5E7EB' }}>
-                        {['ID', 'Event', 'Metode', 'Qty', 'Total', 'Status', 'Aksi'].map(h => (
-                          <th key={h} style={{ textAlign: 'left', padding: '10px 12px', color: '#6B7280', fontWeight: 600, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{h}</th>
-                        ))}
+                      <tr style={{ borderBottom: '1px solid #E5E0D5', color: '#5A657D', textAlign: 'left' }}>
+                        <th style={{ padding: '10px 8px' }}>ID Pesanan</th>
+                        <th style={{ padding: '10px 8px' }}>Pembeli</th>
+                        <th style={{ padding: '10px 8px' }}>Konser</th>
+                        <th style={{ padding: '10px 8px' }}>Total</th>
+                        <th style={{ padding: '10px 8px' }}>Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {fOrders.map(o => (
-                        <tr key={o.id} style={{ borderBottom: '1px solid #E5E7EB' }}
-                          onMouseEnter={e => e.currentTarget.style.background = '#F9FAFB'}
-                          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                        >
-                          <td style={{ padding: '12px 12px', color: '#6B7280', fontFamily: 'monospace', fontSize: '0.78rem' }}>#{String(o.id).slice(-6)}</td>
-                          <td style={{ padding: '12px 12px', fontWeight: 600, color: '#111827' }}>{o.eventTitle || o.eventId || '—'}</td>
-                          <td style={{ padding: '12px 12px', color: '#4B5563' }}>{o.paymentMethod || '—'}</td>
-                          <td style={{ padding: '12px 12px', color: '#4B5563' }}>{o.quantity || 1}</td>
-                          <td style={{ padding: '12px 12px', color: '#0066CC', fontWeight: 700 }}>Rp {Number(o.total || 0).toLocaleString('id-ID')}</td>
-                          <td style={{ padding: '12px 12px' }}><Badge status={o.status || 'pending'} /></td>
-                          <td style={{ padding: '12px 12px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <select
-                                value={o.status || 'pending'}
-                                onChange={e => updateOrderStatus(o.id, e.target.value)}
-                                style={{ ...S.select, width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
-                              >
-                                <option value="pending">Pending</option>
-                                <option value="paid">Paid</option>
-                                <option value="verified">Verified</option>
-                                <option value="cancelled">Cancelled</option>
-                              </select>
-                              <button
-                                onClick={() => deleteOrder(o.id)}
-                                title="Hapus pesanan"
-                                style={{
-                                  border: '1px solid #FECACA', borderRadius: 8,
-                                  padding: '6px 10px', cursor: 'pointer',
-                                  background: '#FEE2E2',
-                                  color: '#DC2626', fontSize: '0.82rem',
-                                  fontWeight: 600, flexShrink: 0,
-                                  transition: 'background 0.2s',
-                                }}
-                              >🗑</button>
-                            </div>
+                      {orders.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} style={{ padding: '24px 8px', textAlign: 'center', color: '#5A657D' }}>
+                            Belum ada transaksi.
+                          </td>
+                        </tr>
+                      ) : orders.slice(0, 5).map((o) => (
+                        <tr key={o.id} style={{ borderBottom: '1px solid #F5F2EB' }}>
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{o.id}</td>
+                          <td style={{ padding: '12px 8px' }}>{o.buyer}</td>
+                          <td style={{ padding: '12px 8px' }}>{o.event}</td>
+                          <td style={{ padding: '12px 8px', fontWeight: 600 }}>{formatRp(o.total)}</td>
+                          <td style={{ padding: '12px 8px' }}><StatusBadge text={o.status} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. MANAJEMEN KONSER & FESTIVAL */}
+          {activeTab === 'events' && (
+            <div style={{ ...cardStyle, padding: 22 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+                <div>
+                  <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>
+                    Daftar Konser &amp; Festival Musik
+                  </h2>
+                  <p style={{ fontSize: '0.82rem', color: '#5A657D', margin: '4px 0 0' }}>
+                    Kelola jadwal, genre musik, kuota, dan harga tiket konser.
+                  </p>
+                </div>
+                <button type="button" onClick={openAddEvent} style={btnPrimary}>
+                  + Tambah Konser
+                </button>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #E5E0D5', color: '#5A657D', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 8px' }}>Nama Konser</th>
+                      <th style={{ padding: '10px 8px' }}>Genre</th>
+                      <th style={{ padding: '10px 8px' }}>Tanggal</th>
+                      <th style={{ padding: '10px 8px' }}>Venue</th>
+                      <th style={{ padding: '10px 8px' }}>Sisa Kuota</th>
+                      <th style={{ padding: '10px 8px' }}>Harga</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events.map((ev) => (
+                      <tr key={ev.id} style={{ borderBottom: '1px solid #F5F2EB' }}>
+                        <td style={{ padding: '12px 8px', fontWeight: 700 }}>{ev.title}</td>
+                        <td style={{ padding: '12px 8px' }}>
+                          <span style={{ padding: '3px 9px', borderRadius: 6, background: '#F7F1E6', border: '1px solid #E5D3B3', color: '#9A733E', fontSize: '0.72rem', fontWeight: 700 }}>
+                            {ev.genre}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 8px' }}>{ev.date}</td>
+                        <td style={{ padding: '12px 8px', color: '#5A657D' }}>{ev.venue}</td>
+                        <td style={{ padding: '12px 8px', fontWeight: 600 }}>{ev.quota}</td>
+                        <td style={{ padding: '12px 8px', fontWeight: 700 }}>{formatRp(ev.price)}</td>
+                        <td style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <button type="button" onClick={() => openEditEvent(ev)} style={{ ...btnOutline, padding: '5px 10px', marginRight: 6 }}>
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEvent(ev)}
+                            style={{ ...btnOutline, padding: '5px 10px', color: '#B91C1C', borderColor: '#FECACA', background: '#FEF2F2' }}
+                          >
+                            Hapus
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 3. MANAJEMEN PROMO */}
+          {activeTab === 'promos' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ ...cardStyle, padding: 22 }}>
+                <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: '0 0 6px' }}>
+                  Daftar Promo &amp; Diskon Otomatis
+                </h2>
+                <p style={{ fontSize: '0.82rem', color: '#5A657D', margin: '0 0 18px' }}>
+                  Promo diterapkan otomatis saat checkout tanpa menampilkan kode voucher ke publik.
+                </p>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                  {promos.map((p) => (
+                    <div key={p.id} style={{ ...cardStyle, padding: 20, background: p.active ? '#FFFFFF' : '#FAF8F4' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <StatusBadge text={p.active ? 'Aktif' : 'Nonaktif'} />
+                        <button type="button" onClick={() => handleTogglePromo(p)} style={btnOutline}>
+                          {p.active ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      </div>
+                      <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.1rem', fontWeight: 700, margin: '0 0 4px' }}>
+                        {p.title}
+                      </h3>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#9A733E', marginBottom: 10 }}>
+                        {p.benefit}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#5A657D', marginBottom: 4 }}>
+                        Periode: <strong>{p.period}</strong>
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#5A657D' }}>
+                        Total Klaim: <strong>{p.claims.toLocaleString('id-ID')} pengguna</strong>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 4. SCAN & CHECK-IN TIKET */}
+          {activeTab === 'checkin' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+              <div style={{ ...cardStyle, padding: 24 }}>
+                <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: '0 0 8px' }}>
+                  Verifikasi QR / Booking ID
+                </h2>
+                <p style={{ fontSize: '0.82rem', color: '#5A657D', margin: '0 0 18px' }}>
+                  Masukkan kode booking e-tiket pengunjung yang sudah dibeli (contoh: <strong>SNT-1234</strong>).
+                </p>
+
+                <form onSubmit={handleCheckTicket} style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
+                  <input
+                    type="text"
+                    value={scanInput}
+                    onChange={(e) => setScanInput(e.target.value)}
+                    placeholder="Masukkan kode QR / Booking ID..."
+                    style={inputStyle}
+                  />
+                  <button type="submit" style={{ ...btnPrimary, whiteSpace: 'nowrap' }}>
+                    Cek Tiket
+                  </button>
+                </form>
+
+                {scanResult && (
+                  <div style={{ padding: 16, borderRadius: 10, background: '#F5F2EB', border: '1px solid #E5E0D5' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.95rem' }}>Kode: {scanResult.code}</span>
+                      <StatusBadge text={scanResult.status} />
+                    </div>
+                    {scanResult.status !== 'Tidak Ditemukan' ? (
+                      <>
+                        <div style={{ fontSize: '0.84rem', color: '#1A2542', marginBottom: 4 }}>
+                          Pembeli: <strong>{scanResult.buyer}</strong>
+                        </div>
+                        <div style={{ fontSize: '0.84rem', color: '#5A657D', marginBottom: 4 }}>
+                          Event: {scanResult.event}
+                        </div>
+                        <div style={{ fontSize: '0.84rem', color: '#5A657D', marginBottom: 14 }}>
+                          Kategori: {scanResult.category}
+                        </div>
+                        {scanResult.status === 'Valid' && (
+                          <button type="button" onClick={handleConfirmCheckin} style={btnPrimary}>
+                            Konfirmasi Check-in
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <p style={{ fontSize: '0.82rem', color: '#B91C1C', margin: 0 }}>
+                        Kode tiket tidak terdaftar di sistem sonata.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ ...cardStyle, padding: 24 }}>
+                <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.1rem', fontWeight: 700, margin: '0 0 12px' }}>
+                  Daftar Tiket Terdaftar
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {tickets.length === 0 ? (
+                    <div style={{ padding: '20px 14px', textAlign: 'center', color: '#5A657D', fontSize: '0.84rem', background: '#FAF8F4', borderRadius: 8, border: '1px dashed #E5E0D5' }}>
+                      Belum ada tiket yang dibeli.
+                    </div>
+                  ) : tickets.map((t) => (
+                    <div
+                      key={t.code}
+                      onClick={() => { setScanInput(t.code); setScanResult(t) }}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '10px 14px',
+                        borderRadius: 8,
+                        border: '1px solid #E5E0D5',
+                        cursor: 'pointer',
+                        background: '#FAF8F4',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{t.code} · {t.buyer}</div>
+                        <div style={{ fontSize: '0.76rem', color: '#5A657D' }}>{t.event} ({t.category})</div>
+                      </div>
+                      <StatusBadge text={t.status} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 5. DAFTAR PESANAN */}
+          {activeTab === 'orders' && (
+            <div style={{ ...cardStyle, padding: 22 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+                <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>
+                  Daftar Pesanan Pembeli
+                </h2>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {['Semua', 'Lunas', 'Pending', 'Dibatalkan'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setOrderFilter(st)}
+                      style={{
+                        padding: '7px 14px',
+                        borderRadius: 8,
+                        border: '1px solid #E5E0D5',
+                        background: orderFilter === st ? '#1A2542' : '#FFFFFF',
+                        color: orderFilter === st ? '#F5F2EB' : '#5A657D',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #E5E0D5', color: '#5A657D', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 8px' }}>ID Pesanan</th>
+                      <th style={{ padding: '10px 8px' }}>Nama Pembeli</th>
+                      <th style={{ padding: '10px 8px' }}>Event</th>
+                      <th style={{ padding: '10px 8px' }}>Kategori Tiket</th>
+                      <th style={{ padding: '10px 8px' }}>Status Bayar</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredOrders.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} style={{ padding: '24px 8px', textAlign: 'center', color: '#5A657D' }}>
+                          Belum ada pesanan.
+                        </td>
+                      </tr>
+                    ) : filteredOrders.map((o) => (
+                      <tr key={o.id} style={{ borderBottom: '1px solid #F5F2EB' }}>
+                        <td style={{ padding: '12px 8px', fontWeight: 700 }}>{o.id}</td>
+                        <td style={{ padding: '12px 8px' }}>
+                          <div style={{ fontWeight: 600 }}>{o.buyer}</div>
+                          <div style={{ fontSize: '0.74rem', color: '#5A657D' }}>{o.email}</div>
+                        </td>
+                        <td style={{ padding: '12px 8px' }}>{o.event}</td>
+                        <td style={{ padding: '12px 8px' }}>{o.category} (x{o.qty})</td>
+                        <td style={{ padding: '12px 8px' }}><StatusBadge text={o.status} /></td>
+                        <td style={{ padding: '12px 8px', textAlign: 'right' }}>
+                          <button type="button" onClick={() => handleResendTicket(o)} style={btnOutline}>
+                            Kirim Ulang E-Tiket
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 6. SUPER ADMIN: MANAJEMEN AKUN & ROLE */}
+          {activeTab === 'accounts' && role === 'super_admin' && (
+            <div style={{ ...cardStyle, padding: 22 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+                <div>
+                  <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>
+                    Manajemen Akun &amp; Role
+                  </h2>
+                  <p style={{ fontSize: '0.82rem', color: '#5A657D', margin: '4px 0 0' }}>
+                    Kelola akses Admin operasional dan mitra Promotor resmi.
+                  </p>
+                </div>
+                <button type="button" onClick={() => setAccountModalOpen(true)} style={btnPrimary}>
+                  + Tambah Admin Baru
+                </button>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #E5E0D5', color: '#5A657D', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 8px' }}>Nama</th>
+                      <th style={{ padding: '10px 8px' }}>Email</th>
+                      <th style={{ padding: '10px 8px' }}>Organisasi</th>
+                      <th style={{ padding: '10px 8px' }}>Role</th>
+                      <th style={{ padding: '10px 8px' }}>Status</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accounts.map((acc) => (
+                      <tr key={acc.id} style={{ borderBottom: '1px solid #F5F2EB' }}>
+                        <td style={{ padding: '12px 8px', fontWeight: 700 }}>{acc.name}</td>
+                        <td style={{ padding: '12px 8px', color: '#5A657D' }}>{acc.email}</td>
+                        <td style={{ padding: '12px 8px' }}>{acc.org}</td>
+                        <td style={{ padding: '12px 8px' }}>
+                          <select
+                            value={acc.role}
+                            onChange={(e) => handleRoleChange(acc, e.target.value)}
+                            style={{ ...inputStyle, width: 'auto', padding: '5px 10px', fontSize: '0.78rem', fontWeight: 600 }}
+                          >
+                            <option value="Super Admin">Super Admin</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Promotor">Promotor</option>
+                          </select>
+                        </td>
+                        <td style={{ padding: '12px 8px' }}><StatusBadge text={acc.active ? 'Aktif' : 'Nonaktif'} /></td>
+                        <td style={{ padding: '12px 8px', textAlign: 'right' }}>
+                          <button type="button" onClick={() => handleToggleAccount(acc)} style={btnOutline}>
+                            {acc.active ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 7. SUPER ADMIN: KEUANGAN & PAYOUT */}
+          {activeTab === 'finance' && role === 'super_admin' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+                <div style={{ ...cardStyle, padding: 22 }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#5A657D', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                    Total Pendapatan Platform
+                  </div>
+                  <div style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.85rem', fontWeight: 700, color: '#1A2542' }}>
+                    {formatRp(totalPlatformRevenue)}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: '#9A733E', fontWeight: 600, marginTop: 6 }}>
+                    Akumulasi bruto seluruh konser musik
+                  </div>
+                </div>
+
+                <div style={{ ...cardStyle, padding: 22 }}>
+                  <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#5A657D', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                    Pengaturan Biaya Admin / Layanan (%)
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <input
+                      type="number"
+                      min="0"
+                      max="25"
+                      value={globalSettings.adminFeePercent}
+                      onChange={(e) => setGlobalSettings((s) => ({ ...s, adminFeePercent: Number(e.target.value) }))}
+                      style={{ ...inputStyle, width: 90, fontWeight: 700 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        appendLog(`Mengubah biaya layanan platform menjadi ${globalSettings.adminFeePercent}%`)
+                        showToast(`Biaya layanan disimpan (${globalSettings.adminFeePercent}%).`)
+                      }}
+                      style={btnPrimary}
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ ...cardStyle, padding: 22 }}>
+                <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: '0 0 16px' }}>
+                  Permintaan Pencairan Dana (Payout Promotor)
+                </h2>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #E5E0D5', color: '#5A657D', textAlign: 'left' }}>
+                        <th style={{ padding: '10px 8px' }}>ID</th>
+                        <th style={{ padding: '10px 8px' }}>Promotor</th>
+                        <th style={{ padding: '10px 8px' }}>Event</th>
+                        <th style={{ padding: '10px 8px' }}>Nominal</th>
+                        <th style={{ padding: '10px 8px' }}>Rekening</th>
+                        <th style={{ padding: '10px 8px' }}>Status</th>
+                        <th style={{ padding: '10px 8px', textAlign: 'right' }}>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payouts.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} style={{ padding: '24px 8px', textAlign: 'center', color: '#5A657D' }}>
+                            Belum ada permintaan pencairan dana.
+                          </td>
+                        </tr>
+                      ) : payouts.map((p) => (
+                        <tr key={p.id} style={{ borderBottom: '1px solid #F5F2EB' }}>
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{p.id}</td>
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{p.promoter}</td>
+                          <td style={{ padding: '12px 8px' }}>{p.event}</td>
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>{formatRp(p.amount)}</td>
+                          <td style={{ padding: '12px 8px', color: '#5A657D' }}>{p.bank}</td>
+                          <td style={{ padding: '12px 8px' }}><StatusBadge text={p.status} /></td>
+                          <td style={{ padding: '12px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            {p.status === 'Menunggu' ? (
+                              <>
+                                <button type="button" onClick={() => handlePayoutAction(p, 'Disetujui')} style={{ ...btnPrimary, padding: '6px 12px', marginRight: 6 }}>
+                                  Setujui
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePayoutAction(p, 'Ditolak')}
+                                  style={{ ...btnOutline, padding: '6px 12px', color: '#B91C1C', borderColor: '#FECACA', background: '#FEF2F2' }}
+                                >
+                                  Tolak
+                                </button>
+                              </>
+                            ) : (
+                              <span style={{ fontSize: '0.78rem', color: '#5A657D' }}>Selesai</span>
+                            )}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              )}
+              </div>
             </div>
           )}
 
-          {/* ──────── SALES ──────── */}
-          {activeTab === 'sales' && (
-            <div style={{ display: 'grid', gap: 20 }}>
-              {/* Toggle card */}
-              <div style={{ ...S.section, maxWidth: 480 }}>
-                <h3 style={{ margin: '0 0 6px', fontSize: '1rem', fontWeight: 700, color: '#111827' }}>Status Penjualan Tiket</h3>
-                <p style={{ margin: '0 0 20px', fontSize: '0.85rem', color: '#4B5563' }}>
-                  Kontrol apakah pembelian tiket sedang dibuka atau ditutup untuk publik.
-                </p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '20px', borderRadius: 14, background: '#F9FAFB', border: '1px solid #E5E7EB' }}>
-                  <div style={{
-                    width: 64, height: 32, borderRadius: 999, cursor: 'pointer',
-                    background: sales.isSalesOpen !== false ? '#059669' : '#D1D5DB',
-                    transition: 'background 0.3s', position: 'relative', flexShrink: 0,
-                  }} onClick={toggleSales}>
-                    <div style={{
-                      position: 'absolute', top: 4, width: 24, height: 24, borderRadius: '50%',
-                      background: '#fff', transition: 'left 0.3s',
-                      left: sales.isSalesOpen !== false ? 36 : 4,
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                    }} />
+          {/* 8. SUPER ADMIN: PENGATURAN WEBSITE GLOBAL */}
+          {activeTab === 'settings' && role === 'super_admin' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+              <div style={{ ...cardStyle, padding: 22 }}>
+                <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.15rem', fontWeight: 700, margin: '0 0 14px' }}>
+                  Banner Hero Utama
+                </h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5A657D', marginBottom: 6 }}>Judul Banner Utama</label>
+                    <input
+                      type="text"
+                      value={globalSettings.heroTitle}
+                      onChange={(e) => setGlobalSettings((s) => ({ ...s, heroTitle: e.target.value }))}
+                      style={inputStyle}
+                    />
                   </div>
                   <div>
-                    <p style={{ margin: 0, fontWeight: 700, fontSize: '1rem', color: sales.isSalesOpen !== false ? '#059669' : '#DC2626' }}>
-                      {sales.isSalesOpen !== false ? '🟢 Penjualan TERBUKA' : '🔴 Penjualan TUTUP'}
-                    </p>
-                    <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#6B7280' }}>
-                      {sales.isSalesOpen !== false ? 'Pelanggan dapat membeli tiket saat ini.' : 'Pembelian tiket sedang tidak tersedia.'}
-                    </p>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#5A657D', marginBottom: 6 }}>Subjudul Banner</label>
+                    <textarea
+                      rows={3}
+                      value={globalSettings.heroSubtitle}
+                      onChange={(e) => setGlobalSettings((s) => ({ ...s, heroSubtitle: e.target.value }))}
+                      style={inputStyle}
+                    />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      appendLog(`Memperbarui banner hero utama: ${globalSettings.heroTitle}`)
+                      showToast('Pengaturan banner hero berhasil disimpan.')
+                    }}
+                    style={btnPrimary}
+                  >
+                    Simpan Banner
+                  </button>
                 </div>
-                <button onClick={toggleSales} style={{
-                  ...S.btnPrimary(sales.isSalesOpen !== false ? '#DC2626' : '#059669'),
-                  marginTop: 16, width: '100%', justifyContent: 'center', padding: '12px',
-                }}>
-                  {sales.isSalesOpen !== false ? '🔴 Tutup Penjualan' : '🟢 Buka Penjualan'}
-                </button>
               </div>
 
-              {/* Analytics summary */}
-              <div style={S.section}>
-                <h3 style={{ margin: '0 0 16px', fontSize: '1rem', fontWeight: 700, color: '#111827' }}>📊 Ringkasan Analytics</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14 }}>
-                  {[
-                    { label: 'Total Pesanan',    value: analytics.totalOrders   || 0,  color: '#0066CC' },
-                    { label: 'Pesanan Dibayar',  value: analytics.paidOrders    || 0,  color: '#059669' },
-                    { label: 'Menunggu Bayar',   value: analytics.pendingOrders || 0,  color: '#D97706' },
-                    { label: 'Total Pendapatan', value: `Rp ${Number(analytics.totalRevenue || 0).toLocaleString('id-ID')}`, color: '#0066CC' },
-                    { label: 'Tiket Terjual',   value: analytics.soldTickets   || 0,  color: '#0066CC' },
-                  ].map(item => (
-                    <div key={item.label} style={{ ...S.card, border: '1px solid #E5E7EB' }}>
-                      <p style={{ margin: '0 0 6px', color: '#6B7280', fontSize: '0.78rem' }}>{item.label}</p>
-                      <p style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: item.color }}>{item.value}</p>
-                    </div>
-                  ))}
+              <div style={{ ...cardStyle, padding: 22 }}>
+                <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.15rem', fontWeight: 700, margin: '0 0 14px' }}>
+                  Metode Pembayaran &amp; Mitra Promotor
+                </h2>
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#5A657D', marginBottom: 8 }}>Status Metode Pembayaran</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {Object.entries(globalSettings.paymentMethods).map(([method, enabled]) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => {
+                          setGlobalSettings((s) => ({
+                            ...s,
+                            paymentMethods: { ...s.paymentMethods, [method]: !enabled },
+                          }))
+                          appendLog(`${!enabled ? 'Mengaktifkan' : 'Menonaktifkan'} metode pembayaran ${method}`)
+                          showToast(`${method} ${!enabled ? 'diaktifkan' : 'dinonaktifkan'}.`)
+                        }}
+                        style={{
+                          padding: '7px 14px',
+                          borderRadius: 8,
+                          border: `1px solid ${enabled ? '#1A2542' : '#E5E0D5'}`,
+                          background: enabled ? '#1A2542' : '#FFFFFF',
+                          color: enabled ? '#F5F2EB' : '#5A657D',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {enabled ? '✓ ' : ''}{method}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#5A657D', marginBottom: 8 }}>Mitra Promotor Resmi</div>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                    <input
+                      type="text"
+                      value={newPromoter}
+                      onChange={(e) => setNewPromoter(e.target.value)}
+                      placeholder="Nama promotor musik baru..."
+                      style={inputStyle}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newPromoter.trim()) return
+                        setGlobalSettings((s) => ({ ...s, promoters: [...s.promoters, newPromoter.trim()] }))
+                        appendLog(`Menambahkan mitra promotor ${newPromoter.trim()}`)
+                        showToast(`Promotor ${newPromoter.trim()} ditambahkan.`)
+                        setNewPromoter('')
+                      }}
+                      style={btnPrimary}
+                    >
+                      Tambah
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {globalSettings.promoters.map((pr) => (
+                      <span
+                        key={pr}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 6, background: '#F5F2EB', border: '1px solid #E5E0D5', fontSize: '0.78rem', fontWeight: 600 }}
+                      >
+                        {pr}
+                        <button
+                          type="button"
+                          onClick={() => setGlobalSettings((s) => ({ ...s, promoters: s.promoters.filter((x) => x !== pr) }))}
+                          style={{ background: 'none', border: 'none', color: '#B91C1C', cursor: 'pointer', fontWeight: 700 }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
+          {/* 9. SUPER ADMIN: AUDIT LOG */}
+          {activeTab === 'audit' && role === 'super_admin' && (
+            <div style={{ ...cardStyle, padding: 22 }}>
+              <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.2rem', fontWeight: 700, margin: '0 0 16px' }}>
+                Audit Log Aktivitas Sistem
+              </h2>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #E5E0D5', color: '#5A657D', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 8px' }}>Waktu</th>
+                      <th style={{ padding: '10px 8px' }}>User</th>
+                      <th style={{ padding: '10px 8px' }}>Role</th>
+                      <th style={{ padding: '10px 8px' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} style={{ padding: '24px 8px', textAlign: 'center', color: '#5A657D' }}>
+                          Belum ada aktivitas.
+                        </td>
+                      </tr>
+                    ) : auditLogs.map((log) => (
+                      <tr key={log.id} style={{ borderBottom: '1px solid #F5F2EB' }}>
+                        <td style={{ padding: '12px 8px', color: '#5A657D', whiteSpace: 'nowrap' }}>{log.time}</td>
+                        <td style={{ padding: '12px 8px', fontWeight: 700 }}>{log.user}</td>
+                        <td style={{ padding: '12px 8px' }}>
+                          <span style={{ padding: '3px 8px', borderRadius: 6, background: '#F7F1E6', border: '1px solid #E5D3B3', color: '#9A733E', fontSize: '0.72rem', fontWeight: 700 }}>
+                            {log.role}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 8px' }}>{log.action}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Modal Tambah / Edit Konser */}
+      {eventModalOpen && (
+        <div
+          onClick={() => setEventModalOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(26,37,66,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ ...cardStyle, width: '100%', maxWidth: 480, padding: 24 }}>
+            <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.25rem', fontWeight: 700, margin: '0 0 16px' }}>
+              {editingEvent ? 'Edit Konser / Festival' : 'Tambah Konser / Festival Baru'}
+            </h3>
+            <form onSubmit={handleSaveEvent} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input required placeholder="Nama Konser / Festival" value={eventForm.title} onChange={(e) => setEventForm((f) => ({ ...f, title: e.target.value }))} style={inputStyle} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <select value={eventForm.genre} onChange={(e) => setEventForm((f) => ({ ...f, genre: e.target.value }))} style={inputStyle}>
+                  {GENRE_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+                <input required type="date" value={eventForm.date} onChange={(e) => setEventForm((f) => ({ ...f, date: e.target.value }))} style={inputStyle} />
+              </div>
+              <input required placeholder="Venue / Lokasi" value={eventForm.venue} onChange={(e) => setEventForm((f) => ({ ...f, venue: e.target.value }))} style={inputStyle} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <input required type="number" min="1" placeholder="Sisa Kuota" value={eventForm.quota} onChange={(e) => setEventForm((f) => ({ ...f, quota: e.target.value }))} style={inputStyle} />
+                <input required type="number" min="0" placeholder="Harga Tiket" value={eventForm.price} onChange={(e) => setEventForm((f) => ({ ...f, price: e.target.value }))} style={inputStyle} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+                <button type="button" onClick={() => setEventModalOpen(false)} style={btnOutline}>Batal</button>
+                <button type="submit" style={btnPrimary}>{editingEvent ? 'Simpan Perubahan' : 'Tambah Konser'}</button>
+              </div>
+            </form>
+          </div>
         </div>
-      </main>
-
-      {/* ──────── MODALS ──────── */}
-
-      {/* Event Modal */}
-      {eventModal && (
-        <Modal
-          title={editEventId ? 'Edit Event' : 'Tambah Event'}
-          onClose={() => setEventModal(false)}
-          onSubmit={submitEvent}
-          submitLabel={editEventId ? 'Simpan Perubahan' : 'Tambah Event'}
-          submitColor="#0066CC"
-        >
-          <Field label="Judul Event">
-            <input required style={S.input} value={eventForm.title} onChange={e => setEventForm(f => ({ ...f, title: e.target.value }))} placeholder="Nama event" />
-          </Field>
-          <Field label="Deskripsi">
-            <textarea style={S.textarea} value={eventForm.description} onChange={e => setEventForm(f => ({ ...f, description: e.target.value }))} placeholder="Deskripsi event" />
-          </Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Field label="Tanggal (yyyy-MM-dd)">
-              <input required style={S.input} type="date" value={eventForm.date} onChange={e => setEventForm(f => ({ ...f, date: e.target.value }))} />
-            </Field>
-            <Field label="Harga (Rp)">
-              <input required style={S.input} type="number" min="0" value={eventForm.price} onChange={e => setEventForm(f => ({ ...f, price: e.target.value }))} placeholder="250000" />
-            </Field>
-          </div>
-          <Field label="Lokasi">
-            <input required style={S.input} value={eventForm.location} onChange={e => setEventForm(f => ({ ...f, location: e.target.value }))} placeholder="Jakarta, Bandung, ..." />
-          </Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Field label="Kategori">
-              <input style={S.input} value={eventForm.category} onChange={e => setEventForm(f => ({ ...f, category: e.target.value }))} placeholder="Pop, Rock, ..." />
-            </Field>
-            <Field label="Penyelenggara">
-              <input style={S.input} value={eventForm.organizer} onChange={e => setEventForm(f => ({ ...f, organizer: e.target.value }))} placeholder="PT Events" />
-            </Field>
-          </div>
-          <Field label="Status">
-            <select style={S.select} value={eventForm.status} onChange={e => setEventForm(f => ({ ...f, status: e.target.value }))}>
-              <option value="available">Available</option>
-              <option value="soldout">Sold Out</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </Field>
-        </Modal>
       )}
 
-      {/* Promo Modal */}
-      {promoModal && (
-        <Modal
-          title={editPromoId ? 'Edit Promo' : 'Tambah Promo'}
-          onClose={() => setPromoModal(false)}
-          onSubmit={submitPromo}
-          submitLabel={editPromoId ? 'Simpan Perubahan' : 'Tambah Promo'}
-          submitColor="#0066CC"
+      {/* Modal Tambah Admin Baru */}
+      {accountModalOpen && (
+        <div
+          onClick={() => setAccountModalOpen(false)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(26,37,66,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}
         >
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Field label="Kode Promo">
-              <input required style={S.input} value={promoForm.code} onChange={e => setPromoForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="EARLYBIRD30" />
-            </Field>
-            <Field label="Diskon (%)">
-              <input required style={S.input} type="number" min="0" max="100" value={promoForm.discountPercent} onChange={e => setPromoForm(f => ({ ...f, discountPercent: e.target.value }))} placeholder="30" />
-            </Field>
+          <div onClick={(e) => e.stopPropagation()} style={{ ...cardStyle, width: '100%', maxWidth: 420, padding: 24 }}>
+            <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.25rem', fontWeight: 700, margin: '0 0 16px' }}>
+              Tambah Akun Admin / Promotor
+            </h3>
+            <form onSubmit={handleAddAccount} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <input required placeholder="Nama Lengkap" value={accountForm.name} onChange={(e) => setAccountForm((f) => ({ ...f, name: e.target.value }))} style={inputStyle} />
+              <input required type="email" placeholder="Email" value={accountForm.email} onChange={(e) => setAccountForm((f) => ({ ...f, email: e.target.value }))} style={inputStyle} />
+              <select value={accountForm.role} onChange={(e) => setAccountForm((f) => ({ ...f, role: e.target.value }))} style={inputStyle}>
+                <option value="Admin">Admin</option>
+                <option value="Super Admin">Super Admin</option>
+                <option value="Promotor">Promotor</option>
+              </select>
+              <input required placeholder="Organisasi / Promotor" value={accountForm.org} onChange={(e) => setAccountForm((f) => ({ ...f, org: e.target.value }))} style={inputStyle} />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+                <button type="button" onClick={() => setAccountModalOpen(false)} style={btnOutline}>Batal</button>
+                <button type="submit" style={btnPrimary}>Simpan Akun</button>
+              </div>
+            </form>
           </div>
-          <Field label="Judul">
-            <input required style={S.input} value={promoForm.title} onChange={e => setPromoForm(f => ({ ...f, title: e.target.value }))} placeholder="Nama promo" />
-          </Field>
-          <Field label="Deskripsi">
-            <textarea style={S.textarea} value={promoForm.description} onChange={e => setPromoForm(f => ({ ...f, description: e.target.value }))} placeholder="Deskripsi promo" />
-          </Field>
-          <Field label="Berlaku Sampai">
-            <input required style={S.input} type="date" value={promoForm.expires} onChange={e => setPromoForm(f => ({ ...f, expires: e.target.value }))} />
-          </Field>
-        </Modal>
+        </div>
       )}
 
-      {/* Category Modal */}
-      {catModal && (
-        <Modal
-          title={editCatId ? 'Edit Kategori' : 'Tambah Kategori'}
-          onClose={() => setCatModal(false)}
-          onSubmit={submitCat}
-          submitLabel={editCatId ? 'Simpan Perubahan' : 'Tambah Kategori'}
-          submitColor="#0066CC"
-        >
-          <Field label="Nama Kategori">
-            <input required style={S.input} value={catForm.name} onChange={e => setCatForm(f => ({ ...f, name: e.target.value }))} placeholder="VIP, Regular, ..." />
-          </Field>
-          <Field label="Deskripsi">
-            <textarea style={S.textarea} value={catForm.description} onChange={e => setCatForm(f => ({ ...f, description: e.target.value }))} placeholder="Deskripsi kategori" />
-          </Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Field label="Kuota">
-              <input required style={S.input} type="number" min="0" value={catForm.quota} onChange={e => setCatForm(f => ({ ...f, quota: e.target.value }))} placeholder="100" />
-            </Field>
-            <Field label="Penyesuaian Harga (Rp)">
-              <input style={S.input} type="number" value={catForm.priceAdjustment} onChange={e => setCatForm(f => ({ ...f, priceAdjustment: e.target.value }))} placeholder="0" />
-            </Field>
-          </div>
-        </Modal>
-      )}
-
-      {/* Artist Modal */}
-      {artistModal && (
-        <Modal
-          title={editArtistId ? 'Edit Artis' : 'Tambah Artis'}
-          onClose={() => setArtistModal(false)}
-          onSubmit={submitArtist}
-          submitLabel={editArtistId ? 'Simpan Perubahan' : 'Tambah Artis'}
-          submitColor="#0066CC"
-        >
-          <Field label="Nama Artis">
-            <input required style={S.input} value={artistForm.name} onChange={e => setArtistForm(f => ({ ...f, name: e.target.value }))} placeholder="Nama artis" />
-          </Field>
-          <Field label="Genre">
-            <input required style={S.input} value={artistForm.genre} onChange={e => setArtistForm(f => ({ ...f, genre: e.target.value }))} placeholder="Pop, Rock, Jazz, ..." />
-          </Field>
-          <Field label="Status">
-            <select style={S.select} value={artistForm.status} onChange={e => setArtistForm(f => ({ ...f, status: e.target.value }))}>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </Field>
-        </Modal>
-      )}
-
+      <style>{`
+        @media (max-width: 900px) {
+          .admin-sidebar {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            transform: translateX(-100%);
+          }
+          .admin-sidebar.drawer-open {
+            transform: translateX(0);
+          }
+          .desktop-collapse-btn {
+            display: none !important;
+          }
+        }
+        @media (min-width: 901px) {
+          .mobile-drawer-btn {
+            display: none !important;
+          }
+        }
+      `}</style>
     </div>
   )
 }

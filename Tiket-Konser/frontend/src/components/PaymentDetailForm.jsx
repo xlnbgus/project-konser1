@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react'
 import QRCode from 'qrcode'
 
 const BANKS = [
-  { value: 'bca',     label: 'BCA',     norek: '1234567890', atas: 'KonserKu' },
-  { value: 'mandiri', label: 'Mandiri', norek: '9876543210', atas: 'KonserKu' },
-  { value: 'bni',     label: 'BNI',     norek: '1122334455', atas: 'KonserKu' },
-  { value: 'bri',     label: 'BRI',     norek: '5566778899', atas: 'KonserKu' },
+  { value: 'bca',     label: 'BCA',     norek: '1234567890', atas: 'sonata' },
+  { value: 'mandiri', label: 'Mandiri', norek: '9876543210', atas: 'sonata' },
+  { value: 'bni',     label: 'BNI',     norek: '1122334455', atas: 'sonata' },
+  { value: 'bri',     label: 'BRI',     norek: '5566778899', atas: 'sonata' },
 ]
 const EWALLETS = [
   { value: 'dana',  label: 'DANA' },

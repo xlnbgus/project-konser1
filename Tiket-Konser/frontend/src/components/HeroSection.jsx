@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import CountUpNumber from './CountUpNumber'
+import { getTotalTicketsSold } from '../utils/sonataStore'
 import syncImg from '../assets/events/synchronize-fest.jpg'
 import westlifeImg from '../assets/artists/westlife.jpg'
 import wtfImg from '../assets/events/wethefest.jpg'
@@ -19,7 +20,7 @@ const slides = [
     eventTitle: 'Synchronize Festival 2026',
     ticketsAvailable: '2.800',
     image: syncImg,
-    stats: [{ v: '35K+', l: 'Tiket Terjual' }, { v: '40K', l: 'Kapasitas' }, { v: '4.9★', l: 'Rating' }],
+    stats: [{ v: '0', l: 'Tiket Terjual' }, { v: '40K', l: 'Kapasitas' }, { v: '4.9★', l: 'Rating' }],
   },
   {
     tag: 'WORLD TOUR',
@@ -35,7 +36,7 @@ const slides = [
     eventTitle: 'Westlife World Tour 2026',
     ticketsAvailable: '420',
     image: westlifeImg,
-    stats: [{ v: '18K+', l: 'Tiket Terjual' }, { v: '20K', l: 'Kapasitas' }, { v: '5.0★', l: 'Rating' }],
+    stats: [{ v: '0', l: 'Tiket Terjual' }, { v: '20K', l: 'Kapasitas' }, { v: '5.0★', l: 'Rating' }],
   },
   {
     tag: 'SUMMER FESTIVAL',
@@ -51,7 +52,7 @@ const slides = [
     eventTitle: 'We The Fest (WTF) 2026',
     ticketsAvailable: '3.400',
     image: wtfImg,
-    stats: [{ v: '24K+', l: 'Tiket Terjual' }, { v: '30K', l: 'Kapasitas' }, { v: '4.9★', l: 'Rating' }],
+    stats: [{ v: '0', l: 'Tiket Terjual' }, { v: '30K', l: 'Kapasitas' }, { v: '4.9★', l: 'Rating' }],
   },
 ]
 
@@ -59,6 +60,17 @@ export default function HeroSection({ onSelectEvent }) {
   const [idx, setIdx] = useState(0)
   const [fading, setFading] = useState(false)
   const [locationModal, setLocationModal] = useState(null)
+  const [totalSold, setTotalSold] = useState(() => getTotalTicketsSold())
+
+  useEffect(() => {
+    const syncSold = () => setTotalSold(getTotalTicketsSold())
+    window.addEventListener('sonata:sync', syncSold)
+    window.addEventListener('storage', syncSold)
+    return () => {
+      window.removeEventListener('sonata:sync', syncSold)
+      window.removeEventListener('storage', syncSold)
+    }
+  }, [])
 
   const goTo = (next) => {
     if (fading) return
@@ -95,15 +107,15 @@ export default function HeroSection({ onSelectEvent }) {
           display: 'flex',
           alignItems: 'center',
           overflow: 'hidden',
-          background: '#FFFFFF',
+          background: '#F5F2EB',
         }}
       >
-        {/* Background image with clean light overlay */}
+        {/* Background image with warm cream overlay */}
         <div
           style={{
             position: 'absolute',
             inset: 0,
-            opacity: fading ? 0 : 0.6,
+            opacity: fading ? 0 : 0.62,
             transition: 'opacity 0.4s ease',
           }}
         >
@@ -112,20 +124,20 @@ export default function HeroSection({ onSelectEvent }) {
             alt=""
             style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
           />
-          {/* Light gradient overlays for 100% text readability */}
+          {/* Warm cream gradient overlays for 100% text readability */}
           <div
             style={{
               position: 'absolute',
               inset: 0,
               background:
-                'linear-gradient(to right, #FFFFFF 0%, #FFFFFF 45%, rgba(255,255,255,0.88) 68%, rgba(255,255,255,0.25) 100%)',
+                'linear-gradient(to right, #F5F2EB 0%, #F5F2EB 45%, rgba(245,242,235,0.88) 68%, rgba(245,242,235,0.28) 100%)',
             }}
           />
           <div
             style={{
               position: 'absolute',
               inset: 0,
-              background: 'linear-gradient(to top, #FFFFFF 0%, rgba(255,255,255,0.4) 30%, transparent 70%)',
+              background: 'linear-gradient(to top, #F5F2EB 0%, rgba(245,242,235,0.45) 30%, transparent 70%)',
             }}
           />
         </div>
@@ -136,13 +148,13 @@ export default function HeroSection({ onSelectEvent }) {
             position: 'absolute',
             top: 90,
             right: 36,
-            fontFamily: "'Space Grotesk', sans-serif",
+            fontFamily: "'Playfair Display', Georgia, serif",
             fontSize: '5rem',
-            fontWeight: 800,
-            color: 'rgba(17, 24, 39, 0.05)',
+            fontWeight: 700,
+            color: 'rgba(26, 37, 66, 0.06)',
             lineHeight: 1,
             userSelect: 'none',
-            letterSpacing: '-0.04em',
+            letterSpacing: '-0.03em',
           }}
         >
           0{idx + 1}
@@ -175,14 +187,14 @@ export default function HeroSection({ onSelectEvent }) {
                   gap: 7,
                   padding: '6px 14px',
                   borderRadius: 6,
-                  background: '#EFF6FF',
-                  border: '1px solid #BFDBFE',
+                  background: '#FFFFFF',
+                  border: '1px solid #E5E0D5',
                   fontSize: '0.72rem',
                   fontWeight: 700,
-                  letterSpacing: '0.1em',
-                  color: '#0066CC',
+                  letterSpacing: '0.12em',
+                  color: '#1A2542',
                   textTransform: 'uppercase',
-                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
                 }}
               >
                 <span
@@ -190,7 +202,7 @@ export default function HeroSection({ onSelectEvent }) {
                     width: 6,
                     height: 6,
                     borderRadius: '50%',
-                    background: '#0066CC',
+                    background: '#C8A97E',
                     display: 'inline-block',
                   }}
                 />
@@ -201,12 +213,12 @@ export default function HeroSection({ onSelectEvent }) {
                 style={{
                   padding: '5px 12px',
                   borderRadius: 6,
-                  background: '#FEE2E2',
-                  border: '1px solid #FECACA',
-                  color: '#DC2626',
+                  background: '#F7F1E6',
+                  border: '1px solid #E5D3B3',
+                  color: '#9A733E',
                   fontSize: '0.72rem',
                   fontWeight: 700,
-                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
                 }}
               >
                 {s.badge}
@@ -216,26 +228,27 @@ export default function HeroSection({ onSelectEvent }) {
             {/* Headline Title */}
             <h1
               style={{
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontSize: 'clamp(3.2rem, 7.5vw, 5.2rem)',
-                fontWeight: 800,
-                lineHeight: 0.98,
-                color: '#111827',
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontSize: 'clamp(3.1rem, 7vw, 5rem)',
+                fontWeight: 700,
+                lineHeight: 1.02,
+                color: '#1A2542',
                 margin: '0 0 4px',
-                letterSpacing: '-0.03em',
+                letterSpacing: '-0.02em',
               }}
             >
               {s.title}
             </h1>
             <h1
               style={{
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontSize: 'clamp(3.2rem, 7.5vw, 5.2rem)',
-                fontWeight: 800,
-                lineHeight: 0.98,
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontSize: 'clamp(3.1rem, 7vw, 5rem)',
+                fontWeight: 700,
+                fontStyle: 'italic',
+                lineHeight: 1.02,
                 margin: '0 0 20px',
-                letterSpacing: '-0.03em',
-                color: '#0066CC',
+                letterSpacing: '-0.02em',
+                color: '#9A733E',
               }}
             >
               {s.accent}
@@ -247,10 +260,10 @@ export default function HeroSection({ onSelectEvent }) {
                 fontSize: '0.75rem',
                 fontWeight: 700,
                 letterSpacing: '0.2em',
-                color: '#4B5563',
+                color: '#5A657D',
                 textTransform: 'uppercase',
                 marginBottom: 16,
-                fontFamily: "'Space Grotesk', sans-serif",
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
               }}
             >
               {s.sub}
@@ -260,7 +273,7 @@ export default function HeroSection({ onSelectEvent }) {
             <p
               style={{
                 fontSize: '1rem',
-                color: '#4B5563',
+                color: '#5A657D',
                 lineHeight: 1.7,
                 maxWidth: 580,
                 marginBottom: 28,
@@ -414,17 +427,17 @@ export default function HeroSection({ onSelectEvent }) {
             {/* Statistics */}
             <div style={{ display: 'flex', gap: 36 }}>
               {s.stats.map((st) => (
-                <div key={st.l} style={{ borderLeft: '3px solid #0066CC', paddingLeft: 14 }}>
+                <div key={st.l} style={{ borderLeft: '3px solid #C8A97E', paddingLeft: 14 }}>
                   <p
                     style={{
-                      fontFamily: "'Space Grotesk', sans-serif",
-                      fontSize: '1.25rem',
-                      fontWeight: 800,
-                      color: '#111827',
+                      fontFamily: "'Playfair Display', Georgia, serif",
+                      fontSize: '1.35rem',
+                      fontWeight: 700,
+                      color: '#1A2542',
                       margin: 0,
                     }}
                   >
-                    <CountUpNumber value={st.v} />
+                    <CountUpNumber value={st.l === 'Tiket Terjual' ? String(totalSold) : st.v} />
                   </p>
                   <p
                     style={{

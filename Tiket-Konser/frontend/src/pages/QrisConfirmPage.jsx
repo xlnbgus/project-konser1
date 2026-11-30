@@ -65,7 +65,7 @@ export default function QrisConfirmPage() {
           Konfirmasi Pembayaran
         </h1>
         <p style={{ color: '#4B5563', fontSize: '0.86rem', lineHeight: 1.6, marginBottom: 24 }}>
-          Pemesanan tiket melalui simulasi QRIS KonserKu.
+          Pemesanan tiket melalui simulasi QRIS sonata.
         </p>
 
         {/* Detail Rows */}

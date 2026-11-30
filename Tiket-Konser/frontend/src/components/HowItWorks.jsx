@@ -32,9 +32,9 @@ export default function HowItWorks() {
         <div className="reveal" style={{ marginBottom: 56 }}>
           <p className="label-eyebrow" style={{ marginBottom: 10 }}>Cara Pembelian &amp; Tentang Kami</p>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-            <h2 className="section-title">Cara Membeli Tiket di KonserKu</h2>
-            <p style={{ color: '#4B5563', fontSize: '0.9rem', maxWidth: 360, lineHeight: 1.6 }}>
-              Dapatkan tiket konser &amp; festival impianmu hanya dalam 4 langkah mudah dan terpercaya
+            <h2 className="section-title">Cara Membeli Tiket di sonata</h2>
+            <p style={{ color: '#5A657D', fontSize: '0.9rem', maxWidth: 360, lineHeight: 1.6 }}>
+              Dapatkan tiket konser &amp; festival musik impianmu hanya dalam 4 langkah mudah dan terpercaya
             </p>
           </div>
         </div>
@@ -47,8 +47,8 @@ export default function HowItWorks() {
               className="reveal-scale"
               style={{
                 padding: '32px 26px',
-                background: '#F9FAFB',
-                border: '1px solid #E5E7EB',
+                background: '#F5F2EB',
+                border: '1px solid #E5E0D5',
                 borderRadius: 12,
                 position: 'relative',
                 transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -56,40 +56,40 @@ export default function HowItWorks() {
               }}
               onMouseEnter={e => {
                 e.currentTarget.style.background = '#FFFFFF'
-                e.currentTarget.style.borderColor = '#0066CC'
+                e.currentTarget.style.borderColor = '#C8A97E'
                 e.currentTarget.style.transform = 'translateY(-4px)'
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.background = '#F9FAFB'
-                e.currentTarget.style.borderColor = '#E5E7EB'
+                e.currentTarget.style.background = '#F5F2EB'
+                e.currentTarget.style.borderColor = '#E5E0D5'
                 e.currentTarget.style.transform = 'translateY(0)'
               }}
             >
               {/* Number */}
               <div style={{
-                fontFamily: "'Space Grotesk', sans-serif",
+                fontFamily: "'Playfair Display', Georgia, serif",
                 fontSize: '2.8rem',
                 fontWeight: 700,
-                color: '#BFDBFE',
+                color: '#E5D3B3',
                 lineHeight: 1,
                 marginBottom: 16,
-                letterSpacing: '-0.04em',
+                letterSpacing: '-0.02em',
               }}>
                 {st.n}
               </div>
 
               {/* Accent line */}
-              <div style={{ width: 32, height: 3, background: '#0066CC', marginBottom: 16, borderRadius: 2 }} />
+              <div style={{ width: 32, height: 3, background: '#1A2542', marginBottom: 16, borderRadius: 2 }} />
 
               <h3 style={{
-                color: '#111827',
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontWeight: 700, fontSize: '1.05rem', marginBottom: 10,
+                color: '#1A2542',
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontWeight: 700, fontSize: '1.1rem', marginBottom: 10,
                 letterSpacing: '-0.01em',
               }}>
                 {st.title}
               </h3>
-              <p style={{ color: '#4B5563', fontSize: '0.875rem', lineHeight: 1.7 }}>
+              <p style={{ color: '#5A657D', fontSize: '0.875rem', lineHeight: 1.7 }}>
                 {st.desc}
               </p>
             </div>
@@ -100,16 +100,16 @@ export default function HowItWorks() {
         <div className="reveal delay-200" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           flexWrap: 'wrap', gap: 20,
-          background: '#F4F5F7',
-          border: '1px solid #E5E7EB',
+          background: '#F5F2EB',
+          border: '1px solid #E5E0D5',
           borderRadius: 14,
           padding: '32px 36px',
         }}>
           <div>
-            <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: '1.35rem', color: '#111827', marginBottom: 6, letterSpacing: '-0.02em' }}>
+            <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontWeight: 700, fontSize: '1.45rem', color: '#1A2542', marginBottom: 6, letterSpacing: '-0.01em' }}>
               Siap menemukan konser impianmu?
             </h3>
-            <p style={{ color: '#4B5563', fontSize: '0.88rem', margin: 0 }}>Proses pemesanan instan, tiket resmi dikirim langsung ke email kamu.</p>
+            <p style={{ color: '#5A657D', fontSize: '0.88rem', margin: 0 }}>Proses pemesanan instan, tiket resmi dikirim langsung ke email kamu.</p>
           </div>
           <button
             onClick={() => document.getElementById('top-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}

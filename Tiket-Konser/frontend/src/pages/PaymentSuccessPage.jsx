@@ -34,11 +34,11 @@ async function downloadStruk({ eventTitle, paymentLabel, total, subtotal, discou
   doc.rect(0, 0, 3, 36, 'F')
 
   B(); sz(16); color('#F5F3EE')
-  t('KonserKu', W / 2, 14, { align: 'center' })
+  t('sonata', W / 2, 14, { align: 'center' })
   N(); sz(8); color('#9095A1')
   t('Struk Pembelian Tiket', W / 2, 22, { align: 'center' })
   sz(7); color('#6B6E7A')
-  t('konserku.id', W / 2, 29, { align: 'center' })
+  t('sonata.id', W / 2, 29, { align: 'center' })
 
   // BADGE SUKSES
   fill('#f0fdf4')
@@ -115,7 +115,7 @@ async function downloadStruk({ eventTitle, paymentLabel, total, subtotal, discou
   N(); sz(7); color('#9ca3af')
   t(`Dicetak: ${dateStr}`, W / 2, y, { align: 'center' })
   y += 5; sz(7.5); color('#6b7280')
-  t('Terima kasih telah memesan tiket di KonserKu!', W / 2, y, { align: 'center' })
+  t('Terima kasih telah memesan tiket di sonata!', W / 2, y, { align: 'center' })
   y += 4.5; sz(7); color('#9ca3af')
   t('Simpan struk ini sebagai bukti pembelian Anda.', W / 2, y, { align: 'center' })
 
@@ -124,7 +124,7 @@ async function downloadStruk({ eventTitle, paymentLabel, total, subtotal, discou
   fill('#D95D39')
   doc.rect(0, H - 5, 3, 5, 'F')
 
-  const fileName = `Struk_${String(orderId).replace('#', '')}_KonserKu.pdf`
+  const fileName = `Struk_${String(orderId).replace('#', '')}_sonata.pdf`
   doc.save(fileName)
 }
 
@@ -254,7 +254,7 @@ export default function PaymentSuccessPage() {
         </div>
 
         <p style={{ textAlign: 'center', marginTop: 16, color: '#6B6E7A', fontSize: '0.72rem' }}>
-          KonserKu · Terima kasih sudah memesan
+          sonata · Terima kasih sudah memesan
         </p>
       </div>
     </div>

@@ -13,7 +13,7 @@ const formatDate = (dateStr) => {
   }
 }
 
-const CAT_EMOJI = { Konser: '🎤', Festival: '🎪', 'Stand Up': '🎙️', Sports: '🏃', Theater: '🎭' }
+const CAT_EMOJI = { Pop: '🎤', Rock: '🎸', Indie: '🎶', EDM: '🎧', Jazz: '🎷', Klasik: '🎻', Konser: '🎤', Festival: '🎪' }
 
 export default function EventDetailPage() {
   const { id } = useParams()
@@ -141,7 +141,7 @@ export default function EventDetailPage() {
                 {[
                   { icon: '📅', label: 'Tanggal', value: formatDate(event.date) },
                   { icon: '📍', label: 'Venue', value: event.location || event.venue || '-' },
-                  { icon: '🏢', label: 'Organizer', value: event.organizer || 'KonserKu' },
+                  { icon: '🏢', label: 'Organizer', value: event.organizer || 'sonata' },
                   { icon: '🏷️', label: 'Kategori', value: event.category || '-' },
                 ].map(item => (
                   <div key={item.label} style={{

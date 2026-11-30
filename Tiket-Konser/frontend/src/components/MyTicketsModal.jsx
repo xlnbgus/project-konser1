@@ -23,7 +23,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
   // Generate QR codes for tickets
   useEffect(() => {
     tickets.forEach((t) => {
-      const code = t.ticketCode || t.id || 'KONSERKU-TICKET'
+      const code = t.ticketCode || t.id || 'SONATA-TICKET'
       if (!qrMap[code]) {
         QRCode.toDataURL(code, {
           width: 240,
@@ -185,23 +185,23 @@ export default function MyTicketsModal({ isOpen, onClose }) {
               </div>
               <h3
                 style={{
-                  color: '#111827',
-                  fontSize: '1rem',
+                  color: '#1A2542',
+                  fontSize: '1.05rem',
                   fontWeight: 700,
-                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontFamily: "'Playfair Display', Georgia, serif",
                   marginBottom: 6,
                 }}
               >
-                Belum Ada E-Tiket
+                Belum ada tiket yang dibeli
               </h3>
-              <p style={{ color: '#4B5563', fontSize: '0.82rem', maxWidth: 300, lineHeight: 1.5, marginBottom: 20 }}>
-                Kamu belum memiliki transaksi tiket aktif. Jelajahi konser menarik dan pesan tiket sekarang.
+              <p style={{ color: '#5A657D', fontSize: '0.82rem', maxWidth: 300, lineHeight: 1.5, marginBottom: 20 }}>
+                Kamu belum memiliki transaksi tiket aktif. Jelajahi konser musik menarik dan pesan tiket sekarang.
               </p>
               <button
                 onClick={onClose}
                 style={{
-                  background: '#0066CC',
-                  color: '#fff',
+                  background: '#1A2542',
+                  color: '#F5F2EB',
                   border: 'none',
                   borderRadius: 7,
                   padding: '9px 18px',
@@ -325,7 +325,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                           fontFamily: "'Space Grotesk', sans-serif",
                         }}
                       >
-                        E-TIKET RESMI KONSERKU
+                        E-TIKET RESMI SONATA
                       </span>
                       <h3
                         style={{

@@ -5,20 +5,22 @@ import syncFestImg from '../assets/events/synchronize-fest.jpg'
 import wtfImg from '../assets/events/wethefest.jpg'
 import pestaporaImg from '../assets/events/pestapora.jpg'
 import dwpImg from '../assets/events/dwp-fest.jpg'
-import snoopyRunImg from '../assets/events/snoopy-run.jpg'
-import standupImg from '../assets/events/standup-comedy.jpg'
 import unguImg from '../assets/artists/ungu.jpg'
 import westlifeImg from '../assets/artists/westlife.jpg'
+import dewa19Img from '../assets/artists/dewa19.jpg'
+import raisaImg from '../assets/artists/raisa.jpg'
+
+const NON_MUSIC_CATEGORIES = new Set(['Stand Up', 'Sports', 'Theater'])
 
 const DEMO_EVENTS = [
-  { id: 101, title: 'Synchronize Festival 2026', location: 'Gambir Expo Kemayoran, Jakarta', date: '2026-10-03', price: 450000, category: 'Festival', organizer: 'Demajors x Dyandra', status: 'available', image: syncFestImg },
-  { id: 102, title: 'We The Fest (WTF) 2026', location: 'GBK Sports Complex, Jakarta', date: '2026-08-21', price: 750000, category: 'Festival', organizer: 'Ismaya Live', status: 'available', image: wtfImg },
-  { id: 103, title: 'Pestapora 2026', location: 'JIExpo Kemayoran, Jakarta', date: '2026-09-18', price: 550000, category: 'Festival', organizer: 'Boss Creator', status: 'available', image: pestaporaImg },
-  { id: 104, title: 'Djakarta Warehouse Project (DWP) 2026', location: 'JIExpo Kemayoran, Jakarta', date: '2026-12-11', price: 950000, category: 'Festival', organizer: 'Ismaya Live', status: 'available', image: dwpImg },
-  { id: 1, title: 'UNGU – Waktu yang Dinanti Final Chapter', location: 'ICE BSD, Tangerang', date: '2026-10-30', price: 550000, category: 'Konser', organizer: 'TipTip', status: 'available', image: unguImg },
-  { id: 2, title: 'Westlife World Tour 2026', location: 'GBK Stadium, Jakarta', date: '2026-09-15', price: 750000, category: 'Konser', organizer: 'PK Entertainment', status: 'available', image: westlifeImg },
-  { id: 3, title: 'SNOOPY RUN 2026', location: 'Tangerang Selatan', date: '2026-09-06', price: 499000, category: 'Sports', organizer: 'Provaliant Sports', status: 'available', image: snoopyRunImg },
-  { id: 4, title: 'Stand Up Comedy Special: Cerita Rasa', location: 'Teater Jakarta, TIM', date: '2026-11-08', price: 250000, category: 'Stand Up', organizer: 'Majelis Lucu Indonesia', status: 'available', image: standupImg },
+  { id: 101, title: 'Synchronize Festival 2026', location: 'Gambir Expo Kemayoran, Jakarta', date: '2026-10-03', price: 450000, category: 'Indie', organizer: 'Demajors x Dyandra', status: 'available', image: syncFestImg },
+  { id: 102, title: 'We The Fest (WTF) 2026', location: 'GBK Sports Complex, Jakarta', date: '2026-08-21', price: 750000, category: 'Pop', organizer: 'Ismaya Live', status: 'available', image: wtfImg },
+  { id: 103, title: 'Pestapora 2026', location: 'JIExpo Kemayoran, Jakarta', date: '2026-09-18', price: 550000, category: 'Indie', organizer: 'Boss Creator', status: 'available', image: pestaporaImg },
+  { id: 104, title: 'Djakarta Warehouse Project (DWP) 2026', location: 'JIExpo Kemayoran, Jakarta', date: '2026-12-11', price: 950000, category: 'EDM', organizer: 'Ismaya Live', status: 'available', image: dwpImg },
+  { id: 1, title: 'UNGU – Waktu yang Dinanti Final Chapter', location: 'ICE BSD, Tangerang', date: '2026-10-30', price: 550000, category: 'Pop', organizer: 'TipTip', status: 'available', image: unguImg },
+  { id: 2, title: 'Westlife World Tour 2026', location: 'GBK Stadium, Jakarta', date: '2026-09-15', price: 750000, category: 'Pop', organizer: 'PK Entertainment', status: 'available', image: westlifeImg },
+  { id: 5, title: 'Dewa 19 All Stars Stadium Tour', location: 'Gelora Bung Karno, Jakarta', date: '2026-12-22', price: 650000, category: 'Rock', organizer: 'Otello Asia', status: 'available', image: dewa19Img },
+  { id: 7, title: 'Raisa Live in Concert Jakarta', location: 'Tennis Indoor Senayan, Jakarta', date: '2026-12-12', price: 600000, category: 'Jazz', organizer: 'JUNI Concert', status: 'available', image: raisaImg },
 ]
 
 function resolveImage(ev) {
@@ -29,11 +31,11 @@ function resolveImage(ev) {
   if (t.includes('we the fest') || t.includes('wtf')) return wtfImg
   if (t.includes('pestapora')) return pestaporaImg
   if (t.includes('dwp') || t.includes('djakarta')) return dwpImg
-  if (t.includes('snoopy') || t.includes('run')) return snoopyRunImg
-  if (t.includes('stand up') || t.includes('comedy')) return standupImg
   if (t.includes('ungu')) return unguImg
   if (t.includes('westlife')) return westlifeImg
-  if (ev.category === 'Festival') return syncFestImg
+  if (t.includes('dewa')) return dewa19Img
+  if (t.includes('raisa')) return raisaImg
+  if (ev.category === 'Festival' || ev.category === 'Indie') return syncFestImg
   return unguImg
 }
 
@@ -69,7 +71,7 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
     fetch('/api/events')
       .then(res => res.json())
       .then(data => {
-        const list = Array.isArray(data.events) ? data.events : []
+        const list = Array.isArray(data.events) ? data.events.filter(ev => !NON_MUSIC_CATEGORIES.has(ev.category)) : []
         setEvents(list.length > 0 ? list : DEMO_EVENTS)
       })
       .catch(() => setEvents(DEMO_EVENTS))
@@ -84,7 +86,7 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
   })
 
   return (
-    <section id="jadwal-agenda" className="reveal-section" style={{ padding: '100px 0', background: '#F4F5F7', position: 'relative' }}>
+    <section id="jadwal-agenda" className="reveal-section" style={{ padding: '100px 0', background: '#F5F2EB', position: 'relative' }}>
       <div id="upcoming" style={{ position: 'absolute', top: -70 }} />
       <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px' }}>
 
@@ -95,15 +97,15 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
         }}>
           <div>
             <p className="label-eyebrow" style={{ marginBottom: 10 }}>Jadwal Agenda</p>
-            <h2 className="section-title">Event &amp; Festival Mendatang</h2>
-            <p style={{ color: '#4B5563', fontSize: '0.9rem', marginTop: 10 }}>
+            <h2 className="section-title">Konser &amp; Festival Musik Mendatang</h2>
+            <p style={{ color: '#5A657D', fontSize: '0.9rem', marginTop: 10 }}>
               Pastikan tanggalnya tidak terlewat dan pesan tiketmu sekarang
             </p>
           </div>
           <a href="#top-events" style={{
             display: 'flex', alignItems: 'center', gap: 6,
-            color: '#0066CC', fontWeight: 600, fontSize: '0.86rem',
-            textDecoration: 'none', fontFamily: "'Space Grotesk', sans-serif",
+            color: '#1A2542', fontWeight: 600, fontSize: '0.86rem',
+            textDecoration: 'none', fontFamily: "'Plus Jakarta Sans', sans-serif",
           }}>
             Pesan Tiket
             <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -142,33 +144,33 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
                     display: 'flex', alignItems: 'center', gap: 20,
                     padding: '16px 20px',
                     background: '#FFFFFF',
-                    border: '1px solid #E5E7EB',
+                    border: '1px solid #E5E0D5',
                     borderRadius: 10,
                     transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                     transitionDelay: `${staggerDelay}ms`,
                     cursor: onSelectEvent ? 'pointer' : 'default',
                   }}
                   onMouseEnter={e => {
-                    e.currentTarget.style.background = '#FAFAFA'
-                    e.currentTarget.style.borderColor = '#0066CC'
+                    e.currentTarget.style.background = '#FAF8F4'
+                    e.currentTarget.style.borderColor = '#C8A97E'
                     e.currentTarget.style.transform = 'translateX(6px)'
                   }}
                   onMouseLeave={e => {
                     e.currentTarget.style.background = '#FFFFFF'
-                    e.currentTarget.style.borderColor = '#E5E7EB'
+                    e.currentTarget.style.borderColor = '#E5E0D5'
                     e.currentTarget.style.transform = 'translateX(0)'
                   }}
                 >
                   {/* Date block */}
                   <div style={{
                     flexShrink: 0, width: 56, textAlign: 'center',
-                    borderRight: '1px solid #E5E7EB',
+                    borderRight: '1px solid #E5E0D5',
                     paddingRight: 18, marginRight: 4,
                   }}>
-                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#0066CC', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', fontFamily: "'Space Grotesk', sans-serif" }}>
+                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#9A733E', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                       {mon}
                     </span>
-                    <span style={{ fontSize: '1.6rem', fontWeight: 700, color: '#111827', lineHeight: 1, fontFamily: "'Space Grotesk', sans-serif" }}>
+                    <span style={{ fontSize: '1.6rem', fontWeight: 700, color: '#1A2542', lineHeight: 1, fontFamily: "'Playfair Display', Georgia, serif" }}>
                       {day}
                     </span>
                   </div>
@@ -176,8 +178,8 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
                   {/* Thumbnail */}
                   <div style={{
                     flexShrink: 0, width: 56, height: 56, borderRadius: 8,
-                    overflow: 'hidden', background: '#F3F4F6',
-                    border: '1px solid #E5E7EB',
+                    overflow: 'hidden', background: '#F5F2EB',
+                    border: '1px solid #E5E0D5',
                   }}>
                     <img
                       src={img}
@@ -190,8 +192,8 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
                   {/* Info */}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{
-                      color: '#111827', fontWeight: 700, fontSize: '0.95rem',
-                      marginBottom: 5, fontFamily: "'Space Grotesk', sans-serif",
+                      color: '#1A2542', fontWeight: 700, fontSize: '0.96rem',
+                      marginBottom: 5, fontFamily: "'Playfair Display', Georgia, serif",
                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                       letterSpacing: '-0.01em',
                     }}>
@@ -199,18 +201,18 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <svg width="11" height="11" fill="none" stroke="#6B7280" strokeWidth="2" viewBox="0 0 24 24">
+                        <svg width="11" height="11" fill="none" stroke="#5A657D" strokeWidth="2" viewBox="0 0 24 24">
                           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
                         </svg>
-                        <span style={{ fontSize: '0.78rem', color: '#6B7280', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: '0.78rem', color: '#5A657D', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {ev.location}
                         </span>
                       </div>
                       <span style={{
                         padding: '3px 8px', borderRadius: 4,
-                        background: '#F3F4F6', border: '1px solid #E5E7EB',
-                        color: '#4B5563', fontSize: '0.68rem', fontWeight: 600,
-                        fontFamily: "'Space Grotesk', sans-serif",
+                        background: '#F5F2EB', border: '1px solid #E5E0D5',
+                        color: '#5A657D', fontSize: '0.68rem', fontWeight: 600,
+                        fontFamily: "'Plus Jakarta Sans', sans-serif",
                       }}>
                         {ev.category}
                       </span>
@@ -219,14 +221,14 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 4,
                           padding: '3px 10px', borderRadius: 5,
-                          border: '1px solid #BFDBFE',
-                          background: '#EFF6FF', color: '#0066CC',
+                          border: '1px solid #E5D3B3',
+                          background: '#F7F1E6', color: '#1A2542',
                           cursor: 'pointer', fontSize: '0.7rem', fontWeight: 600,
                           transition: 'background 0.2s, border-color 0.2s',
-                          fontFamily: "'Space Grotesk', sans-serif",
+                          fontFamily: "'Plus Jakarta Sans', sans-serif",
                         }}
-                        onMouseEnter={e => { e.currentTarget.style.background = '#DBEAFE' }}
-                        onMouseLeave={e => { e.currentTarget.style.background = '#EFF6FF' }}
+                        onMouseEnter={e => { e.currentTarget.style.background = '#EFE4D0' }}
+                        onMouseLeave={e => { e.currentTarget.style.background = '#F7F1E6' }}
                       >
                         Lokasi
                       </button>
@@ -235,10 +237,10 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
 
                   {/* Price */}
                   <div style={{ flexShrink: 0, textAlign: 'right', minWidth: 100 }}>
-                    <p style={{ fontSize: '0.68rem', color: '#6B7280', marginBottom: 2, fontFamily: "'Space Grotesk', sans-serif" }}>Mulai dari</p>
+                    <p style={{ fontSize: '0.68rem', color: '#5A657D', marginBottom: 2, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Mulai dari</p>
                     {ev.status === 'soldout'
-                      ? <span style={{ color: '#9CA3AF', fontWeight: 600, fontSize: '0.84rem' }}>Habis</span>
-                      : <span style={{ color: '#0066CC', fontWeight: 700, fontSize: '0.95rem', fontFamily: "'Space Grotesk', sans-serif" }}>{formatPrice(ev.price)}</span>
+                      ? <span style={{ color: '#7A8499', fontWeight: 600, fontSize: '0.84rem' }}>Habis</span>
+                      : <span style={{ color: '#1A2542', fontWeight: 700, fontSize: '0.95rem', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{formatPrice(ev.price)}</span>
                     }
                   </div>
                 </div>

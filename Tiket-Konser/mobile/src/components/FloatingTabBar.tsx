@@ -38,8 +38,9 @@ const TAB_CONFIG: Record<
 
 export function FloatingTabBar({ state, emitter, navigateToTab }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { tickets } = useSonata();
+  const { tickets, pendingTransactions } = useSonata();
   const totalTickets = tickets.reduce((acc, t) => acc + t.quantity, 0);
+  const hasPending = pendingTransactions.length > 0;
 
   return (
     <View
@@ -82,11 +83,13 @@ export function FloatingTabBar({ state, emitter, navigateToTab }: FloatingTabBar
                   size={20}
                   color={isFocused ? Colors.gold : 'rgba(245, 242, 235, 0.65)'}
                 />
-                {route.name === 'tiket' && totalTickets > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>
-                      {totalTickets > 9 ? '9+' : totalTickets}
-                    </Text>
+                {route.name === 'tiket' && (totalTickets > 0 || hasPending) && (
+                  <View style={[styles.badge, totalTickets === 0 && styles.pendingDot]}>
+                    {totalTickets > 0 && (
+                      <Text style={styles.badgeText}>
+                        {totalTickets > 9 ? '9+' : totalTickets}
+                      </Text>
+                    )}
                   </View>
                 )}
               </View>
@@ -161,6 +164,15 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.sansBold,
     fontSize: 9,
     color: Colors.navy,
+  },
+  pendingDot: {
+    minWidth: 10,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    top: -2,
+    right: -4,
+    paddingHorizontal: 0,
   },
   label: {
     fontFamily: FontFamily.sansMedium,

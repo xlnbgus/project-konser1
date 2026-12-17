@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import CountUpNumber from './CountUpNumber'
 import { getTotalTicketsSold } from '../utils/sonataStore'
+import { eventsApi, resolveMediaUrl } from '../api'
 import syncImg from '../assets/events/synchronize-fest.jpg'
 import westlifeImg from '../assets/artists/westlife.jpg'
 import wtfImg from '../assets/events/wethefest.jpg'
 
-const slides = [
+const DEFAULT_SLIDES = [
   {
     tag: 'FESTIVAL MUSIK',
     badge: '3 Hari Penuh Musik',
@@ -56,17 +57,77 @@ const slides = [
   },
 ]
 
+function mapEventToSlide(ev) {
+  const words = String(ev.title || 'Konser Musik').trim().split(/\s+/)
+  const splitAt = Math.max(1, Math.ceil(words.length / 2))
+  const title = words.slice(0, splitAt).join(' ')
+  const accent = words.slice(splitAt).join(' ') || (ev.city || 'Live')
+  const dateFormatted = (() => {
+    try {
+      return new Date(ev.date).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    } catch {
+      return ev.date || '2026'
+    }
+  })()
+
+  return {
+    tag: String(ev.category || 'KONSER MUSIK').toUpperCase(),
+    badge: ev.quota <= 20 ? 'Segera Habis' : 'Tiket Resmi Tersedia',
+    title,
+    accent,
+    sub: String(ev.organizer || 'SONATA OFFICIAL CONCERT').toUpperCase(),
+    description:
+      ev.description ||
+      `Saksikan penampilan langsung ${ev.title} di ${ev.venueName || ev.location}.`,
+    venue: ev.fullAddress || (ev.venueName ? `${ev.venueName}, ${ev.city || ''}` : ev.location),
+    date: dateFormatted,
+    price: `Mulai Rp${Number(ev.price || 0).toLocaleString('id-ID')}`,
+    priceRaw: Number(ev.price || 0),
+    eventTitle: ev.title,
+    image: resolveMediaUrl(ev.imageUrl || ev.image) || syncImg,
+    stats: [
+      { v: '0', l: 'Tiket Terjual' },
+      { v: String(ev.quota ?? 100), l: 'Sisa Kuota' },
+      { v: '4.9★', l: 'Rating' },
+    ],
+    event: ev,
+  }
+}
+
 export default function HeroSection({ onSelectEvent }) {
+  const [slides, setSlides] = useState(DEFAULT_SLIDES)
   const [idx, setIdx] = useState(0)
   const [fading, setFading] = useState(false)
   const [locationModal, setLocationModal] = useState(null)
   const [totalSold, setTotalSold] = useState(() => getTotalTicketsSold())
 
   useEffect(() => {
-    const syncSold = () => setTotalSold(getTotalTicketsSold())
+    let mounted = true
+    const loadTopSlides = () => {
+      eventsApi
+        .list()
+        .then((res) => {
+          if (!mounted || !Array.isArray(res.events) || res.events.length === 0) return
+          const top = res.events.slice(0, 4).map(mapEventToSlide)
+          setSlides(top)
+          setIdx(0)
+        })
+        .catch(() => {})
+    }
+
+    loadTopSlides()
+    const syncSold = () => {
+      setTotalSold(getTotalTicketsSold())
+      loadTopSlides()
+    }
     window.addEventListener('sonata:sync', syncSold)
     window.addEventListener('storage', syncSold)
     return () => {
+      mounted = false
       window.removeEventListener('sonata:sync', syncSold)
       window.removeEventListener('storage', syncSold)
     }
@@ -89,11 +150,11 @@ export default function HeroSection({ onSelectEvent }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx])
 
-  const s = slides[idx]
+  const s = slides[idx] || slides[0]
 
   const handleBuyClick = () => {
     if (onSelectEvent) {
-      onSelectEvent(s)
+      onSelectEvent(s.event || s)
     }
   }
 
@@ -122,6 +183,11 @@ export default function HeroSection({ onSelectEvent }) {
           <img
             src={s.image}
             alt=""
+            onError={(e) => {
+              if (e.currentTarget.src !== syncImg) {
+                e.currentTarget.src = syncImg
+              }
+            }}
             style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
           />
           {/* Warm cream gradient overlays for 100% text readability */}

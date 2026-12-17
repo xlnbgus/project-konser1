@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import SeatMap, { TIER_CONFIG } from '../components/SeatMap'
 import { showToast } from '../components/Toast'
 import LiveChatWidget from '../components/LiveChatWidget'
-import { recordTicketPurchase } from '../utils/sonataStore'
+import { checkoutApi, eventsApi, getStoredSession, resolveMediaUrl } from '../api'
 
 // Fallback images
 import syncFestImg from '../assets/events/synchronize-fest.jpg'
@@ -29,9 +29,10 @@ const FALLBACK_EVENTS = [
 ]
 
 function resolveImage(ev) {
-  if (ev.image && typeof ev.image !== 'string') return ev.image
-  if (ev.image && typeof ev.image === 'string' && (ev.image.startsWith('/') || ev.image.startsWith('http'))) return ev.image
-  const t = (ev.title || '').toLowerCase()
+  const media = resolveMediaUrl(ev?.imageUrl || (typeof ev?.image === 'string' ? ev.image : ''))
+  if (media) return media
+  if (ev?.image && typeof ev.image !== 'string') return ev.image
+  const t = (ev?.title || '').toLowerCase()
   if (t.includes('synchronize')) return syncFestImg
   if (t.includes('we the fest') || t.includes('wtf')) return wtfImg
   if (t.includes('pestapora')) return pestaporaImg
@@ -58,6 +59,7 @@ const formatDate = (dateStr) => {
 export default function DetailPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const routeParams = useParams()
   const [params] = useSearchParams()
 
   const [event, setEvent] = useState(() => {
@@ -103,14 +105,13 @@ export default function DetailPage() {
 
   // Auto-fill customer data if logged in
   useEffect(() => {
-    try {
-      const session = JSON.parse(localStorage.getItem('user_session') || 'null')
-      if (session) {
-        if (session.name && !buyerName) setBuyerName(session.name)
-        if (session.email && !buyerEmail) setBuyerEmail(session.email)
-        if (session.phone && !buyerPhone) setBuyerPhone(session.phone)
-      }
-    } catch {}
+    const session = getStoredSession()
+    const user = session?.user
+    if (user) {
+      if (user.name && !buyerName) setBuyerName(user.name)
+      if (user.email && !buyerEmail) setBuyerEmail(user.email)
+      if (user.phone && !buyerPhone) setBuyerPhone(user.phone)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -132,27 +133,50 @@ export default function DetailPage() {
     }
   }, [step, paymentCompleted])
 
-  // Load event if missing
+  // Always sync concert details from database API so structured address & uploaded image are fresh
   useEffect(() => {
-    if (event) {
-      sessionStorage.setItem('selected_event', JSON.stringify(event))
-      return
+    let mounted = true
+    const targetId = routeParams.id || params.get('id') || location.state?.event?.id || event?.id
+
+    if (targetId) {
+      eventsApi
+        .detail(targetId)
+        .then((res) => {
+          if (!mounted || !res?.event) return
+          setEvent(res.event)
+          sessionStorage.setItem('selected_event', JSON.stringify(res.event))
+        })
+        .catch(() => {
+          if (!event && mounted) {
+            const matched =
+              FALLBACK_EVENTS.find((e) => String(e.id) === String(targetId)) || FALLBACK_EVENTS[0]
+            setEvent(matched)
+          }
+        })
+      return () => {
+        mounted = false
+      }
     }
-    const eventId = params.get('id')
-    fetch('/api/events')
-      .then((r) => r.json())
-      .then((d) => {
-        const list = Array.isArray(d.events) && d.events.length > 0 ? d.events : FALLBACK_EVENTS
-        const matched = list.find((e) => String(e.id) === String(eventId)) || list[0]
-        setEvent(matched)
-        sessionStorage.setItem('selected_event', JSON.stringify(matched))
-      })
-      .catch(() => {
-        const matched = FALLBACK_EVENTS.find((e) => String(e.id) === String(eventId)) || FALLBACK_EVENTS[0]
-        setEvent(matched)
-        sessionStorage.setItem('selected_event', JSON.stringify(matched))
-      })
-  }, [event, params])
+
+    if (!event) {
+      eventsApi
+        .list()
+        .then((d) => {
+          if (!mounted) return
+          const list = Array.isArray(d.events) && d.events.length > 0 ? d.events : FALLBACK_EVENTS
+          setEvent(list[0])
+          sessionStorage.setItem('selected_event', JSON.stringify(list[0]))
+        })
+        .catch(() => {
+          if (mounted) setEvent(FALLBACK_EVENTS[0])
+        })
+    }
+
+    return () => {
+      mounted = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeParams.id, params])
 
   if (!event) {
     return (
@@ -204,10 +228,22 @@ export default function DetailPage() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
   }
 
-  const handleApplyPromo = () => {
+  const handleApplyPromo = async () => {
     const code = promoCode.trim().toUpperCase()
     if (!code) return
     setPromoError('')
+    try {
+      const res = await eventsApi.promos()
+      const found = Array.isArray(res.promos)
+        ? res.promos.find((p) => String(p.code || '').toUpperCase() === code)
+        : null
+      if (found) {
+        setAppliedPromo(found)
+        showToast(`Kode ${found.code} berhasil digunakan!`)
+        return
+      }
+    } catch {}
+
     if (code === 'EARLYBIRD30') {
       setAppliedPromo({ code: 'EARLYBIRD30', title: 'Early Bird Pass (Diskon 30%)', discountPercent: 30 })
       showToast('Kode EARLYBIRD30 berhasil digunakan! Diskon 30% diterapkan.')
@@ -224,55 +260,91 @@ export default function DetailPage() {
     setStep(2)
   }
 
-  const handleSimulatePayment = () => {
+  const handleSimulatePayment = async () => {
     if (!buyerName.trim() || !buyerEmail.trim() || !buyerPhone.trim()) {
       showToast('Mohon lengkapi Data Pemesan (Nama, Email, dan WhatsApp).', 'error')
       return
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail.trim())) {
+      showToast('Format alamat email tidak valid.', 'error')
+      return
+    }
 
     setIsProcessing(true)
+    const session = getStoredSession()
+    const mappedMethod =
+      paymentMethod === 'va' ? 'bank' : paymentMethod === 'gopay' ? 'e-wallet' : 'qris'
+    const paymentLabel =
+      paymentMethod === 'va'
+        ? `Virtual Account ${vaBank}`
+        : paymentMethod === 'gopay'
+          ? 'GoPay / E-Wallet'
+          : 'QRIS'
+    const tierLabel = TIER_CONFIG[selectedTier]?.name || selectedTier
 
-    setTimeout(() => {
-      setIsProcessing(false)
-      const ticketCode = `SNT-${Math.floor(100000 + Math.random() * 900000)}`
-      const newTicket = {
-        id: `TKT-${Date.now()}`,
-        ticketCode,
+    try {
+      const data = await checkoutApi.purchase(session?.token, {
+        eventId: Number(event.id),
+        tierName: tierLabel,
+        quantity,
+        promoCode: appliedPromo?.code || undefined,
+        paymentMethod: mappedMethod,
+        paymentLabel,
+        buyerName: buyerName.trim(),
+        buyerEmail: buyerEmail.trim(),
+        buyerPhone: buyerPhone.trim(),
+        unitPrice,
+        subtotal,
+        discountAmount,
+        total: finalTotal,
+      })
+
+      const savedTicket = data.ticket || {
+        id: data.order?.id || `TKT-${Date.now()}`,
+        orderCode: data.order?.orderCode || '',
+        ticketCode: data.order?.ticketCode || `SNT-${Math.floor(100000 + Math.random() * 900000)}`,
         eventId: event.id,
         eventTitle: event.title,
         eventDate: event.date,
-        location: event.location,
-        organizer: event.organizer || 'sonata Official',
-        tier: selectedTier,
+        venueName: event.venueName || event.location,
+        fullAddress: event.fullAddress || event.location,
+        tierName: tierLabel,
         quantity,
-        total: finalTotal,
-        paymentMethod,
+        totalPaid: finalTotal,
+        paymentMethod: paymentLabel,
         buyerName: buyerName.trim(),
         buyerEmail: buyerEmail.trim(),
         buyerPhone: buyerPhone.trim(),
         createdAt: new Date().toISOString(),
       }
 
-      // Sync to Tiket Saya, concert quota, and Admin/Super Admin dashboard
-      recordTicketPurchase({
-        eventId: event.id,
-        eventTitle: event.title,
-        eventDate: event.date,
-        location: event.location,
-        organizer: event.organizer || 'sonata Official',
-        category: selectedTier || event.category,
-        buyerName: buyerName.trim(),
-        buyerEmail: buyerEmail.trim(),
-        quantity,
-        total: finalTotal,
-        paymentLabel: paymentMethod,
-        ticketCode,
-      })
+      try {
+        const prev = JSON.parse(localStorage.getItem('my_tickets') || '[]')
+        const next = [
+          savedTicket,
+          ...(Array.isArray(prev)
+            ? prev.filter((t) => t.ticketCode !== savedTicket.ticketCode)
+            : []),
+        ]
+        localStorage.setItem('my_tickets', JSON.stringify(next))
+      } catch {}
 
-      setPurchasedTicket(newTicket)
+      window.dispatchEvent(new Event('sonata:sync'))
+
+      setPurchasedTicket({
+        ...savedTicket,
+        tier: savedTicket.tierName || tierLabel,
+        total: savedTicket.totalPaid ?? finalTotal,
+        location: savedTicket.fullAddress || event.fullAddress || event.location,
+        emailSent: data.emailDelivery?.sent !== false,
+      })
       setPaymentCompleted(true)
-      showToast('Pembayaran Berhasil! E-Tiket telah disimpan ke Tiket Saya.')
-    }, 1200)
+      showToast(`Pembayaran berhasil! E-Tiket dikirim ke ${buyerEmail.trim()} & tersimpan di Tiket Saya.`)
+    } catch (err) {
+      showToast(err.message || 'Gagal memproses transaksi tiket.', 'error')
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   const displayImage = resolveImage(event)
@@ -397,6 +469,11 @@ export default function DetailPage() {
                   <img
                     src={displayImage}
                     alt={event.title}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== syncFestImg) {
+                        e.currentTarget.src = syncFestImg
+                      }
+                    }}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                   <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, #FFFFFF 0%, transparent 70%)' }} />
@@ -436,18 +513,40 @@ export default function DetailPage() {
                     {event.description}
                   </p>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, color: '#111827', fontSize: '0.82rem' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, color: '#111827', fontSize: '0.82rem', marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                       <span style={{ color: '#0066CC' }}>📅</span>
                       <span>{formatDate(event.date)}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                       <span style={{ color: '#0066CC' }}>📍</span>
-                      <span>{event.location}</span>
+                      <span>{event.venueName || event.location}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                       <span style={{ color: '#0066CC' }}>🎤</span>
                       <span>Promotor: {event.organizer || 'Official'}</span>
+                    </div>
+                  </div>
+
+                  {/* Structured Venue & Full Address Card */}
+                  <div
+                    style={{
+                      padding: '14px 16px',
+                      borderRadius: 12,
+                      background: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0066CC', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
+                      Alamat Lengkap Venue Konser
+                    </div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#111827', marginBottom: 4 }}>
+                      {event.venueName || event.location}
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: '#4B5563', lineHeight: 1.55 }}>
+                      {event.addressDetail ? `${event.addressDetail}, ` : ''}
+                      {[event.city, event.province].filter(Boolean).join(', ') || event.location}
+                      {event.postalCode ? ` — Kode Pos ${event.postalCode}` : ''}
                     </div>
                   </div>
                 </div>
@@ -1061,7 +1160,7 @@ export default function DetailPage() {
                       transition: 'background 0.2s ease',
                     }}
                   >
-                    {isProcessing ? 'Memproses Transaksi...' : 'Bayar Sekarang (Simulasi) →'}
+                    {isProcessing ? 'Memproses Transaksi & Mengirim E-Tiket...' : 'Konfirmasi & Bayar Sekarang →'}
                   </button>
 
                   <div style={{ marginTop: 14, textAlign: 'center' }}>
@@ -1118,9 +1217,24 @@ export default function DetailPage() {
             >
               Pembayaran Berhasil!
             </h2>
-            <p style={{ margin: '0 0 24px', color: '#4B5563', fontSize: '0.86rem', lineHeight: 1.5 }}>
+            <p style={{ margin: '0 0 16px', color: '#4B5563', fontSize: '0.86rem', lineHeight: 1.5 }}>
               Selamat! Tiket konsermu telah diterbitkan secara resmi dan tersimpan di menu <strong>Tiket Saya</strong>.
             </p>
+            <div
+              style={{
+                marginBottom: 22,
+                padding: '12px 16px',
+                borderRadius: 10,
+                background: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                color: '#065F46',
+                fontSize: '0.82rem',
+                lineHeight: 1.5,
+                textAlign: 'left',
+              }}
+            >
+              <strong>📧 E-Ticket Dikirim ke Email:</strong> Detail konser, alamat lengkap venue, kategori tiket, dan QR Code booking <strong>#{purchasedTicket.ticketCode}</strong> telah dikirim otomatis ke <strong>{purchasedTicket.buyerEmail}</strong>.
+            </div>
 
             {/* Ticket Card Preview */}
             <div

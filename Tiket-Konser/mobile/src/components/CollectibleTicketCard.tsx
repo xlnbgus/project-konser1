@@ -1,12 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { QrMatrix } from '@/components/QrMatrix';
 import { Colors, FontFamily, Radius } from '@/constants/theme';
 import { OwnedTicket } from '@/context/SonataContext';
-import { formatDateFull, formatDateShort, getCountdownLabel } from '@/utils/format';
+import {
+  formatDateFull,
+  formatDateShort,
+  formatRupiah,
+  getCountdownLabel,
+} from '@/utils/format';
 
 interface CollectibleTicketCardProps {
   ticket: OwnedTicket;
@@ -14,7 +20,7 @@ interface CollectibleTicketCardProps {
 
 export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
-  const [gateModalOpen, setGateModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [flipAnim] = useState(() => new Animated.Value(0));
 
   const isVip = ticket.tierKey === 'vip';
@@ -42,6 +48,27 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
     outputRange: ['180deg', '360deg'],
   });
 
+  const frontOpacity = flipAnim.interpolate({
+    inputRange: [0, 0.5, 0.5, 1],
+    outputRange: [1, 1, 0, 0],
+  });
+
+  const backOpacity = flipAnim.interpolate({
+    inputRange: [0, 0.5, 0.5, 1],
+    outputRange: [0, 0, 1, 1],
+  });
+
+  const handleShareTicket = async () => {
+    Haptics.selectionAsync().catch(() => {});
+    try {
+      await Share.share({
+        message: `E-Tiket sonata\nKonser: ${ticket.concertTitle}\nKode: ${ticket.ticketCode}\nKategori: ${ticket.tierName} (${ticket.quantity}x)\nKursi/Zona: ${ticket.seatNumbers}\nJadwal: ${formatDateFull(ticket.date)} • ${ticket.time}\nLokasi: ${ticket.venue}, ${ticket.city}`,
+      });
+    } catch {
+      // ignore cancel
+    }
+  };
+
   return (
     <>
       <View style={styles.wrapper}>
@@ -52,7 +79,10 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
             style={[
               styles.card,
               isVip ? styles.cardVip : styles.cardStandard,
-              { transform: [{ perspective: 1000 }, { rotateY: frontRotate }] },
+              {
+                opacity: frontOpacity,
+                transform: [{ perspective: 1000 }, { rotateY: frontRotate }],
+              },
             ]}>
             <View style={styles.topMeta}>
               <View style={styles.brandRow}>
@@ -117,7 +147,7 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
                   {ticket.ticketCode}
                 </Text>
                 <Text style={[styles.tapHint, isVip && { color: 'rgba(245,242,235,0.65)' }]}>
-                  Ketuk kartu untuk balik • Detail Gate
+                  Ketuk kartu untuk balik • Detail & Struk
                 </Text>
               </View>
 
@@ -125,12 +155,12 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
                 onPress={(e) => {
                   e.stopPropagation();
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  setGateModalOpen(true);
+                  setQrModalOpen(true);
                 }}
                 style={[styles.gateBtn, isVip && styles.gateBtnVip]}>
                 <Ionicons name="qr-code" size={16} color={isVip ? Colors.navy : Colors.white} />
                 <Text style={[styles.gateBtnText, isVip && { color: Colors.navy }]}>
-                  Mode Gate
+                  Kode QR
                 </Text>
               </Pressable>
             </View>
@@ -143,7 +173,10 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
               styles.card,
               styles.cardBack,
               isVip ? styles.cardVip : styles.cardStandard,
-              { transform: [{ perspective: 1000 }, { rotateY: backRotate }] },
+              {
+                opacity: backOpacity,
+                transform: [{ perspective: 1000 }, { rotateY: backRotate }],
+              },
             ]}>
             <View style={styles.backHeader}>
               <Text style={[styles.backTitle, isVip && { color: Colors.gold }]}>
@@ -168,40 +201,82 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
                 </Text>
               </View>
               <View style={styles.backRow}>
-                <Text style={[styles.infoLabel, isVip && styles.infoLabelVip]}>SYARAT MASUK</Text>
-                <Text style={[styles.termsText, isVip && { color: 'rgba(245,242,235,0.8)' }]}>
-                  • Tunjukkan QR Code di Mode Gate pada petugas.{'\n'}
-                  • Bawa kartu identitas asli (KTP/SIM/Paspor).{'\n'}
-                  • E-tiket hanya berlaku untuk 1x pemindaian per orang.
+                <Text style={[styles.infoLabel, isVip && styles.infoLabelVip]}>
+                  PEMBAYARAN {ticket.orderCode ? `• ${ticket.orderCode}` : ''}
+                </Text>
+                <Text style={[styles.infoVal, isVip && { color: Colors.white }]}>
+                  {formatRupiah(ticket.totalPaid)} ({ticket.paymentLabel ?? ticket.paymentMethod})
                 </Text>
               </View>
+            </View>
+
+            <View style={styles.backFooter}>
+              {ticket.transactionId ? (
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    Haptics.selectionAsync().catch(() => {});
+                    router.push(`/transaction/${ticket.transactionId}`);
+                  }}
+                  style={[styles.backActionBtn, isVip && styles.backActionBtnVip]}>
+                  <Ionicons
+                    name="receipt-outline"
+                    size={14}
+                    color={isVip ? Colors.navy : Colors.white}
+                  />
+                  <Text
+                    style={[
+                      styles.backActionText,
+                      isVip && { color: Colors.navy },
+                    ]}>
+                    Lihat Struk
+                  </Text>
+                </Pressable>
+              ) : (
+                <View />
+              )}
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  handleShareTicket();
+                }}
+                style={[styles.backShareBtn, isVip && styles.backShareBtnVip]}>
+                <Ionicons
+                  name="share-outline"
+                  size={14}
+                  color={isVip ? Colors.goldLight : Colors.navy}
+                />
+                <Text style={[styles.backShareText, isVip && { color: Colors.goldLight }]}>
+                  Bagikan
+                </Text>
+              </Pressable>
             </View>
           </Animated.View>
         </Pressable>
       </View>
 
-      {/* BRIGHT GATE QR MODAL */}
+      {/* E-TICKET BOOKING QR MODAL */}
       <Modal
-        visible={gateModalOpen}
+        visible={qrModalOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setGateModalOpen(false)}>
+        onRequestClose={() => setQrModalOpen(false)}>
         <View style={styles.gateBackdrop}>
           <View style={styles.gateSheet}>
             <View style={styles.gateHeader}>
               <View>
-                <Text style={styles.gateKicker}>MODE GATE • BRIGHT SCAN</Text>
+                <Text style={styles.gateKicker}>E-TIKET RESMI SONATA</Text>
                 <Text style={styles.gateEvent} numberOfLines={1}>
                   {ticket.concertTitle}
                 </Text>
               </View>
-              <Pressable onPress={() => setGateModalOpen(false)} style={styles.gateClose}>
+              <Pressable onPress={() => setQrModalOpen(false)} style={styles.gateClose}>
                 <Ionicons name="close" size={20} color={Colors.navy} />
               </Pressable>
             </View>
 
             <View style={styles.qrFrame}>
-              <QrMatrix value={`${ticket.ticketCode}-${ticket.concertId}`} size={210} />
+              <QrMatrix value={`${ticket.ticketCode}-${ticket.concertId}`} size={206} />
             </View>
 
             <Text style={styles.gateCode}>{ticket.ticketCode}</Text>
@@ -211,11 +286,19 @@ export function CollectibleTicketCard({ ticket }: CollectibleTicketCardProps) {
             <Text style={styles.gateSeat}>
               {ticket.seatNumbers} • {ticket.quantity} Tiket
             </Text>
+            {ticket.buyerName ? (
+              <Text style={styles.gateBuyer}>Pemegang: {ticket.buyerName}</Text>
+            ) : null}
+            {ticket.fullAddress ? (
+              <Text style={[styles.gateBuyer, { textAlign: 'center', marginTop: 4 }]}>
+                📍 {ticket.fullAddress}
+              </Text>
+            ) : null}
 
             <View style={styles.gateBrightnessNote}>
-              <Ionicons name="sunny-outline" size={16} color={Colors.navy} />
+              <Ionicons name="mail-outline" size={16} color={Colors.navy} />
               <Text style={styles.gateNoteText}>
-                Arahkan layar ke pemindai di pintu masuk venue
+                Salinan E-Tiket juga dikirim otomatis ke email terdaftar
               </Text>
             </View>
           </View>
@@ -418,17 +501,52 @@ const styles = StyleSheet.create({
     color: Colors.navy,
   },
   backGrid: {
-    gap: 10,
-    marginTop: 8,
+    gap: 8,
+    marginTop: 6,
   },
   backRow: {
-    gap: 2,
+    gap: 1,
   },
-  termsText: {
-    fontFamily: FontFamily.sans,
-    fontSize: 12,
-    lineHeight: 18,
-    color: Colors.textMuted,
+  backFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  backActionBtn: {
+    backgroundColor: Colors.navy,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  backActionBtnVip: {
+    backgroundColor: Colors.gold,
+  },
+  backActionText: {
+    fontFamily: FontFamily.sansBold,
+    fontSize: 11.5,
+    color: Colors.white,
+  },
+  backShareBtn: {
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  backShareBtnVip: {
+    borderColor: 'rgba(200, 169, 126, 0.45)',
+  },
+  backShareText: {
+    fontFamily: FontFamily.sansSemiBold,
+    fontSize: 11.5,
+    color: Colors.navy,
   },
   gateBackdrop: {
     flex: 1,
@@ -479,7 +597,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 2,
     borderColor: Colors.navy,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   gateCode: {
     fontFamily: FontFamily.sansBold,
@@ -499,8 +617,14 @@ const styles = StyleSheet.create({
     color: Colors.gold,
     marginTop: 2,
   },
+  gateBuyer: {
+    fontFamily: FontFamily.sans,
+    fontSize: 11.5,
+    color: Colors.textSubtle,
+    marginTop: 2,
+  },
   gateBrightnessNote: {
-    marginTop: 16,
+    marginTop: 12,
     backgroundColor: Colors.cream,
     borderRadius: Radius.pill,
     paddingHorizontal: 14,
@@ -511,7 +635,7 @@ const styles = StyleSheet.create({
   },
   gateNoteText: {
     fontFamily: FontFamily.sansMedium,
-    fontSize: 12,
+    fontSize: 11.5,
     color: Colors.navy,
   },
 });

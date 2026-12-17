@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Modal from './Modal'
 import PaymentDetailForm from './PaymentDetailForm'
-import { getEventSoldCount, recordTicketPurchase } from '../utils/sonataStore'
+import { checkoutApi, eventsApi, getStoredSession, resolveMediaUrl } from '../api'
 
 import syncFestImg from '../assets/events/synchronize-fest.jpg'
 import wtfImg from '../assets/events/wethefest.jpg'
@@ -16,7 +16,7 @@ import raisaImg from '../assets/artists/raisa.jpg'
 
 const CATEGORIES = ['Semua', 'Pop', 'Rock', 'Indie', 'EDM', 'Jazz']
 const NON_MUSIC_CATEGORIES = new Set(['Stand Up', 'Sports', 'Theater'])
-const LOCATIONS = ['Semua Lokasi', 'Jakarta', 'Tangerang', 'Solo', 'Bandung']
+const DEFAULT_LOCATIONS = ['Semua Lokasi', 'Jakarta', 'Tangerang', 'Solo', 'Bandung']
 const SORT_OPTIONS = [
   { value: 'default', label: 'Urutan: Rekomendasi' },
   { value: 'price_asc', label: 'Harga: Termurah' },
@@ -33,21 +33,10 @@ const formatDate = (dateStr) => {
   } catch { return dateStr }
 }
 
-const DEMO_EVENTS = [
-  { id: 101, title: 'Synchronize Festival 2026', description: 'Festival musik multi-genre tahunan terbesar di Indonesia.', date: '2026-10-03', location: 'Gambir Expo Kemayoran, Jakarta', price: 450000, category: 'Indie', organizer: 'Demajors x Dyandra', image: syncFestImg, status: 'available' },
-  { id: 102, title: 'We The Fest (WTF) 2026', description: 'Festival musim panas perpaduan musik, seni, mode, dan kuliner.', date: '2026-08-21', location: 'GBK Sports Complex, Jakarta', price: 750000, category: 'Pop', organizer: 'Ismaya Live', image: wtfImg, status: 'available' },
-  { id: 103, title: 'Pestapora 2026', description: 'Perayaan akbar selebrasi musik Indonesia.', date: '2026-09-18', location: 'JIExpo Kemayoran, Jakarta', price: 550000, category: 'Indie', organizer: 'Boss Creator', image: pestaporaImg, status: 'available' },
-  { id: 104, title: 'Djakarta Warehouse Project (DWP) 2026', description: 'Festival dance music elektronik spektakuler internasional.', date: '2026-12-11', location: 'JIExpo Kemayoran, Jakarta', price: 950000, category: 'EDM', organizer: 'Ismaya Live', image: dwpImg, status: 'available' },
-  { id: 1, title: 'UNGU – Waktu yang Dinanti Final Chapter', description: 'Konser perayaan mahakarya perjalanan band legendaris UNGU.', date: '2026-10-30', location: 'ICE BSD, Tangerang', price: 550000, category: 'Pop', organizer: 'TipTip', image: unguImg, status: 'available' },
-  { id: 2, title: 'Westlife World Tour 2026', description: 'The Greatest Hits Tour live membawakan deretan tembang abadi.', date: '2026-09-15', location: 'GBK Stadium, Jakarta', price: 750000, category: 'Pop', organizer: 'PK Entertainment', image: westlifeImg, status: 'available' },
-  { id: 5, title: 'Dewa 19 All Stars Stadium Tour', description: 'Konser megah stadion bersama musisi legendaris.', date: '2026-12-22', location: 'Gelora Bung Karno, Jakarta', price: 650000, category: 'Rock', organizer: 'Otello Asia', image: dewa19Img, status: 'available' },
-  { id: 6, title: 'Noah – The Great Journey Live', description: 'Penampilan spektakuler Noah menyanyikan lagu-lagu hits terbaik.', date: '2026-11-10', location: 'Edutorium UMS, Solo', price: 500000, category: 'Rock', organizer: 'Aloka Live', image: noahImg, status: 'available' },
-  { id: 7, title: 'Raisa Live in Concert Jakarta', description: 'Malam penuh lantunan melodi romantis dan vokal memikat.', date: '2026-12-12', location: 'Tennis Indoor Senayan, Jakarta', price: 600000, category: 'Jazz', organizer: 'JUNI Concert', image: raisaImg, status: 'available' },
-]
-
 function resolveEventImage(ev) {
+  const media = resolveMediaUrl(ev.imageUrl || (typeof ev.image === 'string' ? ev.image : ''))
+  if (media) return media
   if (ev.image && typeof ev.image !== 'string') return ev.image
-  if (ev.image && typeof ev.image === 'string' && (ev.image.startsWith('/') || ev.image.startsWith('http'))) return ev.image
   const t = (ev.title || '').toLowerCase()
   if (t.includes('synchronize')) return syncFestImg
   if (t.includes('we the fest') || t.includes('wtf')) return wtfImg
@@ -76,16 +65,16 @@ function getCardBadge(ev) {
     return { label: 'HABIS', bg: '#F3F4F6', color: '#6B7280', border: '1px solid #E5E7EB', quota: 0 }
   }
 
-  const sold = getEventSoldCount(ev.id, ev.title)
-  const quota = Math.max(0, 100 - sold)
+  const rawQuota = ev.quota !== undefined && ev.quota !== null ? Number(ev.quota) : 100
+  const quota = Math.max(0, Math.min(100, rawQuota))
 
-  if (quota === 0) {
+  if (rawQuota <= 0) {
     return { label: 'HABIS', bg: '#F3F4F6', color: '#6B7280', border: '1px solid #E5E7EB', quota: 0 }
   }
-  if (quota <= 20) {
-    return { quota, label: 'SEGERA HABIS', bg: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }
+  if (rawQuota <= 20) {
+    return { quota, rawQuota, label: 'SEGERA HABIS', bg: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }
   }
-  return { quota, label: 'TERSEDIA', bg: '#D1FAE5', color: '#065F46', border: '1px solid #A7F3D0' }
+  return { quota, rawQuota, label: 'TERSEDIA', bg: '#D1FAE5', color: '#065F46', border: '1px solid #A7F3D0' }
 }
 
 function EventCard({ ev, idx, onBuy, salesOpen }) {
@@ -173,6 +162,11 @@ function EventCard({ ev, idx, onBuy, salesOpen }) {
           <img
             src={imgSrc}
             alt={ev.title}
+            onError={(e) => {
+              if (e.currentTarget.src !== syncFestImg) {
+                e.currentTarget.src = syncFestImg
+              }
+            }}
             style={{
               position: 'absolute', inset: 0, width: '100%', height: '100%',
               objectFit: 'cover',
@@ -236,8 +230,11 @@ function EventCard({ ev, idx, onBuy, salesOpen }) {
             <svg width="12" height="12" fill="none" stroke="#5A657D" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
             </svg>
-            <span style={{ fontSize: '0.76rem', color: '#5A657D', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {ev.location}
+            <span
+              title={ev.fullAddress || ev.location}
+              style={{ fontSize: '0.76rem', color: '#5A657D', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+            >
+              {ev.venueName ? `${ev.venueName}${ev.city ? `, ${ev.city}` : ''}` : ev.location}
             </span>
           </div>
 
@@ -339,7 +336,7 @@ export default function TopEvents({ searchQuery = '', activeCategory: externalCa
   const [paymentDetail, setPaymentDetail] = useState({})
   const [salesOpen, setSalesOpen] = useState(true)
   const [showAll, setShowAll] = useState(false)
-  const [, setSyncTick] = useState(0)
+  const [syncTick, setSyncTick] = useState(0)
 
   useEffect(() => {
     const onSync = () => setSyncTick((t) => t + 1)
@@ -356,28 +353,39 @@ export default function TopEvents({ searchQuery = '', activeCategory: externalCa
   }, [externalCategory, active])
 
   useEffect(() => {
+    let mounted = true
     setFetchLoading(true)
-    fetch('/api/events')
-      .then(res => res.json())
-      .then(data => {
-        const list = Array.isArray(data.events) ? data.events.filter(ev => !NON_MUSIC_CATEGORIES.has(ev.category)) : []
-        setEvents(list.length > 0 ? list : DEMO_EVENTS)
+    eventsApi
+      .list()
+      .then((data) => {
+        if (!mounted) return
+        const list = Array.isArray(data.events)
+          ? data.events.filter((ev) => !NON_MUSIC_CATEGORIES.has(ev.category))
+          : []
+        setEvents(list)
       })
-      .catch(() => setEvents(DEMO_EVENTS))
-      .finally(() => setFetchLoading(false))
-  }, [])
+      .catch(() => {
+        if (mounted) setEvents([])
+      })
+      .finally(() => {
+        if (mounted) setFetchLoading(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [syncTick])
 
   useEffect(() => {
     fetch('/api/payment-methods')
       .then(res => res.json())
       .then(data => {
         const methods = Array.isArray(data.paymentMethods) ? data.paymentMethods : []
-        const withQris = methods.some(m => m.value === 'qris') ? methods : [...methods, { value: 'qris', label: 'QRIS', description: 'Scan pakai kamera HP' }]
+        const withQris = methods.some(m => m.value === 'qris') ? methods : [...methods, { value: 'qris', label: 'QRIS', description: 'Pembayaran instan QRIS' }]
         setPaymentMethods(withQris)
         if (withQris.length > 0) setSelectedMethod(withQris[0].value)
       })
       .catch(() => {
-        const fallback = [{ value: 'qris', label: 'QRIS', description: 'Scan pakai kamera HP' }]
+        const fallback = [{ value: 'qris', label: 'QRIS', description: 'Pembayaran instan QRIS' }]
         setPaymentMethods(fallback)
         setSelectedMethod(fallback[0].value)
       })
@@ -390,16 +398,24 @@ export default function TopEvents({ searchQuery = '', activeCategory: externalCa
       .catch(() => setSalesOpen(true))
   }, [])
 
+  const dynamicLocations = [
+    ...DEFAULT_LOCATIONS,
+    ...events
+      .map((e) => (e.city || '').trim())
+      .filter((c) => c && !DEFAULT_LOCATIONS.some((d) => d.toLowerCase() === c.toLowerCase())),
+  ].filter((v, idx, arr) => arr.indexOf(v) === idx)
+
   const normalizedQuery = searchQuery.trim().toLowerCase()
   let filtered = events
     .filter(e => active === 'Semua' || e.category === active)
     .filter(e => {
       if (locationFilter === 'Semua Lokasi') return true
-      return (e.location || '').toLowerCase().includes(locationFilter.toLowerCase())
+      const locHay = [e.location, e.city, e.province, e.venueName].filter(Boolean).join(' ').toLowerCase()
+      return locHay.includes(locationFilter.toLowerCase())
     })
     .filter(e => {
       if (!normalizedQuery) return true
-      const hay = [e.title, e.category, e.organizer, e.date, e.location, String(e.price)].join(' ').toLowerCase()
+      const hay = [e.title, e.category, e.organizer, e.date, e.location, e.venueName, e.city, e.province, e.fullAddress, String(e.price)].join(' ').toLowerCase()
       return hay.includes(normalizedQuery)
     })
 
@@ -455,60 +471,62 @@ export default function TopEvents({ searchQuery = '', activeCategory: externalCa
     if (selectedMethod === 'bank' && !paymentDetail.senderName?.trim()) { setMessage('Nama pengirim wajib diisi.'); return }
     if (selectedMethod === 'e-wallet' && (!paymentDetail.phone || paymentDetail.phone.length < 9)) { setMessage('Nomor HP tidak valid.'); return }
     setLoading(true); setMessage('')
-    const currentUser = (() => {
-      try { return JSON.parse(localStorage.getItem('user_session') || 'null') } catch { return null }
-    })()
+    const session = getStoredSession()
+    const currentUser = session?.user || null
+    const buyerName = currentUser?.name || paymentDetail.cardName || paymentDetail.senderName || 'Pengunjung sonata'
+    const buyerEmail = currentUser?.email || ''
+    if (!buyerEmail) {
+      setLoading(false)
+      setMessage('Silakan masuk (Login) terlebih dahulu agar E-Tiket dapat dikirim ke email Anda dan tersimpan di Tiket Saya.')
+      return
+    }
     const methodLabel = paymentMethods.find(m => m.value === selectedMethod)?.label || selectedMethod.toUpperCase()
-    const syncAndNavigate = (orderData) => {
-      recordTicketPurchase({
+
+    try {
+      const data = await checkoutApi.purchase(session?.token, {
         eventId,
-        eventTitle: orderData.eventTitle || selectedEvent.title,
-        eventDate: selectedEvent.date,
-        location: selectedEvent.location,
-        organizer: selectedEvent.organizer,
-        category: selectedEvent.category,
-        buyerName: currentUser?.name || paymentDetail.cardName || paymentDetail.senderName || 'Pengunjung sonata',
-        buyerEmail: currentUser?.email || 'pembeli@sonata.id',
         quantity: Number(quantity),
-        total: orderData.total ?? totalPrice,
-        paymentLabel: orderData.paymentLabel || methodLabel,
+        tierName: selectedEvent.category || 'Festival',
+        paymentMethod: selectedMethod,
+        paymentLabel: methodLabel,
+        promoCode: appliedPromo?.code,
+        buyerName,
+        buyerEmail,
+        buyerPhone: currentUser?.phone || paymentDetail.phone || '',
+        subtotal,
+        discountAmount,
+        total: totalPrice,
       })
+
+      if (data.ticket) {
+        try {
+          const prev = JSON.parse(localStorage.getItem('my_tickets') || '[]')
+          const next = [data.ticket, ...(Array.isArray(prev) ? prev.filter((t) => t.ticketCode !== data.ticket.ticketCode) : [])]
+          localStorage.setItem('my_tickets', JSON.stringify(next))
+        } catch {}
+      }
+      window.dispatchEvent(new Event('sonata:sync'))
+
       navigate('/payment-success', {
         state: {
-          eventTitle: orderData.eventTitle || selectedEvent.title,
-          paymentLabel: orderData.paymentLabel || methodLabel,
-          total: orderData.total ?? totalPrice,
-          orderId: orderData.id || `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+          eventTitle: data.order?.eventTitle || selectedEvent.title,
+          paymentLabel: data.order?.paymentLabel || methodLabel,
+          total: data.order?.total ?? totalPrice,
+          subtotal: data.order?.subtotal ?? subtotal,
+          discountAmount: data.order?.discountAmount ?? discountAmount,
+          promoCode: appliedPromo?.code || null,
+          orderId: data.order?.orderCode || data.order?.id,
+          ticketCode: data.order?.ticketCode || data.ticket?.ticketCode || '',
+          buyerEmail,
           quantity: Number(quantity),
-          price: orderData.price || selectedEvent.price,
-          discount: orderData.discountAmount || discountAmount,
           eventDate: selectedEvent?.date,
         },
       })
+    } catch (err) {
+      setMessage(err.message || 'Gagal memproses pembelian tiket.')
+    } finally {
+      setLoading(false)
     }
-
-    try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventId, quantity: Number(quantity), paymentMethod: selectedMethod, promoCode: appliedPromo?.code }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || 'Checkout gagal')
-      if (data.order) {
-        syncAndNavigate(data.order)
-      }
-    } catch {
-      // Offline / frontend-only demo fallback
-      syncAndNavigate({
-        eventTitle: selectedEvent.title,
-        paymentLabel: methodLabel,
-        total: totalPrice,
-        price: selectedEvent.price,
-        discountAmount,
-      })
-    }
-    finally { setLoading(false) }
   }
 
   return (
@@ -606,7 +624,7 @@ export default function TopEvents({ searchQuery = '', activeCategory: externalCa
                   fontFamily: "'Space Grotesk', sans-serif",
                 }}
               >
-                {LOCATIONS.map(loc => (
+                {dynamicLocations.map(loc => (
                   <option key={loc} value={loc} style={{ background: '#FFFFFF', color: '#111827' }}>
                     {loc}
                   </option>

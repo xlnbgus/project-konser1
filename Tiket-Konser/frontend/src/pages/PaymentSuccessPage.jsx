@@ -140,6 +140,8 @@ export default function PaymentSuccessPage() {
   const quantity       = Number(state.quantity ?? 1)
   const promoCode      = state.promoCode      || null
   const orderId        = state.orderId        ? `#${state.orderId}` : 'TRX-001'
+  const buyerEmail     = state.buyerEmail     || ''
+  const ticketCode     = state.ticketCode     || ''
 
   const handleDownload = () => {
     downloadStruk({ eventTitle, paymentLabel, total, subtotal, discountAmount, quantity, promoCode, orderId })
@@ -187,9 +189,24 @@ export default function PaymentSuccessPage() {
           }}>
             Pembayaran Berhasil
           </h1>
-          <p style={{ color: '#4B5563', lineHeight: 1.7, marginBottom: 28, fontSize: '0.875rem' }}>
-            Tiket kamu sudah dipesan. Simpan nomor pesanan sebagai bukti pembelian resmi.
+          <p style={{ color: '#4B5563', lineHeight: 1.7, marginBottom: 16, fontSize: '0.875rem' }}>
+            Tiket kamu sudah dipesan dan langsung tersimpan di menu <strong>Tiket Saya</strong>.
           </p>
+
+          {buyerEmail && (
+            <div style={{
+              marginBottom: 20,
+              padding: '12px 14px',
+              borderRadius: 10,
+              background: '#ECFDF5',
+              border: '1px solid #A7F3D0',
+              color: '#065F46',
+              fontSize: '0.82rem',
+              lineHeight: 1.5,
+            }}>
+              <strong>E-Ticket Terkirim ke Email:</strong> Salinan E-Ticket{ticketCode ? ` (${ticketCode})` : ''} telah dikirim otomatis ke <strong>{buyerEmail}</strong>.
+            </div>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
             <DetailRow label="Event" value={eventTitle} accent />

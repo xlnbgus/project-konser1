@@ -381,3 +381,188 @@ test('POST /api/checkout creates order summary with promo', async () => {
     server.close();
   }
 });
+
+function jsonRequest(port, method, urlPath, payload, token) {
+  const bodyStr = payload ? JSON.stringify(payload) : '';
+  const headers = {
+    ...(payload
+      ? {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(bodyStr),
+        }
+      : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { hostname: '127.0.0.1', port, path: urlPath, method, headers },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => {
+          data += chunk;
+        });
+        res.on('end', () => {
+          let json = {};
+          try {
+            json = JSON.parse(data);
+          } catch {
+            json = {};
+          }
+          resolve({ statusCode: res.statusCode, body: json });
+        });
+      }
+    );
+    req.on('error', reject);
+    if (bodyStr) req.write(bodyStr);
+    req.end();
+  });
+}
+
+test('admin vs super_admin role separation, structured concert address, purchase email & Tiket Saya', async () => {
+  const { server, port } = await startServer();
+  try {
+    // 1. Login admin & super_admin
+    const adminLogin = await jsonRequest(port, 'POST', '/api/auth/login', {
+      email: 'admin@sonata.id',
+      password: 'Admin12345',
+    });
+    assert.equal(adminLogin.statusCode, 200);
+    assert.equal(adminLogin.body.user.role, 'admin');
+
+    const superLogin = await jsonRequest(port, 'POST', '/api/auth/login', {
+      email: 'superadmin@sonata.id',
+      password: 'Super12345',
+    });
+    assert.equal(superLogin.statusCode, 200);
+    assert.equal(superLogin.body.user.role, 'super_admin');
+
+    // 2. Admin blocked from super-admin route; super_admin allowed
+    const forbiddenUsers = await jsonRequest(
+      port,
+      'GET',
+      '/api/super-admin/users',
+      null,
+      adminLogin.body.token
+    );
+    assert.equal(forbiddenUsers.statusCode, 403);
+
+    const allowedUsers = await jsonRequest(
+      port,
+      'GET',
+      '/api/super-admin/users',
+      null,
+      superLogin.body.token
+    );
+    assert.equal(allowedUsers.statusCode, 200);
+
+    // 3. Admin & Super Admin blocked from buyer purchase & Tiket Saya endpoints
+    const staffBuyAttempt = await jsonRequest(
+      port,
+      'POST',
+      '/api/orders/purchase',
+      { eventId: 1, quantity: 1, buyerEmail: 'admin@sonata.id' },
+      adminLogin.body.token
+    );
+    assert.equal(staffBuyAttempt.statusCode, 403);
+
+    const staffTicketsAttempt = await jsonRequest(
+      port,
+      'GET',
+      '/api/tickets/my',
+      null,
+      superLogin.body.token
+    );
+    assert.equal(staffTicketsAttempt.statusCode, 403);
+
+    // 4. Add concert enforces structured address + imageUrl and syncs to GET /api/events
+    const incompleteEvent = await jsonRequest(
+      port,
+      'POST',
+      '/api/admin/events',
+      {
+        title: 'Konser Tanpa Alamat',
+        date: '2026-11-11',
+        price: 350000,
+        venueName: 'Hall A',
+      },
+      adminLogin.body.token
+    );
+    assert.equal(incompleteEvent.statusCode, 400);
+
+    const validEvent = await jsonRequest(
+      port,
+      'POST',
+      '/api/admin/events',
+      {
+        title: 'Jazz Under The Stars 2026',
+        description: 'Malam musik jazz orkestra.',
+        date: '2026-11-28',
+        venueName: 'Istora Senayan',
+        addressDetail: 'Jl. Pintu Satu Senayan No. 3, Gelora',
+        city: 'Jakarta Pusat',
+        province: 'DKI Jakarta',
+        postalCode: '10270',
+        price: 680000,
+        quota: 150,
+        category: 'Jazz',
+        organizer: 'Sonata Live',
+        imageUrl: '/uploads/seed/raisa.jpg',
+      },
+      adminLogin.body.token
+    );
+    assert.equal(validEvent.statusCode, 201);
+    assert.equal(validEvent.body.event.venueName, 'Istora Senayan');
+    assert.equal(validEvent.body.event.postalCode, '10270');
+    assert.ok(validEvent.body.event.fullAddress.includes('10270'));
+
+    // 5. Buyer registers, logs in, purchases ticket -> receives Nodemailer email & appears in Tiket Saya
+    const buyerEmail = uniqueEmail('pembeli');
+    const reg = await jsonRequest(port, 'POST', '/api/auth/register', {
+      name: 'Dina Maharani',
+      email: buyerEmail,
+      password: 'Password123',
+      phone: '081299887766',
+    });
+    assert.equal(reg.statusCode, 201);
+
+    const buyerLogin = await jsonRequest(port, 'POST', '/api/auth/login', {
+      email: buyerEmail,
+      password: 'Password123',
+    });
+    assert.equal(buyerLogin.statusCode, 200);
+    assert.equal(buyerLogin.body.user.role, 'user');
+
+    const purchase = await jsonRequest(
+      port,
+      'POST',
+      '/api/orders/purchase',
+      {
+        eventId: validEvent.body.event.id,
+        tierName: 'VIP',
+        quantity: 2,
+        paymentMethod: 'qris',
+        paymentLabel: 'QRIS Instan',
+        buyerName: 'Dina Maharani',
+        buyerEmail,
+        buyerPhone: '081299887766',
+      },
+      buyerLogin.body.token
+    );
+    assert.equal(purchase.statusCode, 201);
+    assert.equal(purchase.body.emailDelivery.sent, true);
+    assert.equal(purchase.body.emailDelivery.to, buyerEmail);
+
+    const myTickets = await jsonRequest(
+      port,
+      'GET',
+      '/api/tickets/my',
+      null,
+      buyerLogin.body.token
+    );
+    assert.equal(myTickets.statusCode, 200);
+    assert.equal(myTickets.body.tickets.length, 1);
+    assert.equal(myTickets.body.tickets[0].eventTitle, 'Jazz Under The Stars 2026');
+  } finally {
+    server.close();
+  }
+});

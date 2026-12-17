@@ -5,6 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   Animated,
+  Linking,
+  Platform,
   Pressable,
   Share,
   StyleSheet,
@@ -13,11 +15,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CheckoutSheet } from '@/components/CheckoutSheet';
+import { AppImage } from '@/components/AppImage';
 import { MiniStageLayout } from '@/components/MiniStageLayout';
 import { Colors, FontFamily, Radius } from '@/constants/theme';
 import { useSonata } from '@/context/SonataContext';
-import { CONCERTS, TicketTierKey } from '@/data/concerts';
+import { ARTISTS, TicketTierKey } from '@/data/concerts';
 import { formatDateFull, formatRupiah } from '@/utils/format';
 
 const HEADER_HEIGHT = 310;
@@ -25,17 +27,21 @@ const HEADER_HEIGHT = 310;
 export default function ConcertDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { calculatePricing, getRemainingQuota, isPromoActive, isWishlisted, toggleWishlist } =
-    useSonata();
+  const {
+    concerts,
+    calculatePricing,
+    getRemainingQuota,
+    isPromoActive,
+    isWishlisted,
+    toggleWishlist,
+  } = useSonata();
 
   const concert = useMemo(
-    () => CONCERTS.find((c) => c.id === id) ?? CONCERTS[0],
-    [id]
+    () => concerts.find((c) => c.id === id) ?? concerts[0],
+    [concerts, id]
   );
 
   const [selectedTierKey, setSelectedTierKey] = useState<TicketTierKey>('festival');
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-
   const [scrollY] = useState(() => new Animated.Value(0));
 
   const selectedTier = useMemo(
@@ -44,6 +50,8 @@ export default function ConcertDetailScreen() {
   );
 
   const remainingQuota = getRemainingQuota(concert.id);
+  const quotaPct = Math.max(0, Math.min(100, Math.round((remainingQuota / concert.initialQuota) * 100)));
+  const isLowQuota = remainingQuota > 0 && remainingQuota <= 20;
   const liked = isWishlisted(concert.id);
   const hasEarlyBird = isPromoActive('early-bird');
   const previewPricing = calculatePricing(selectedTier.price, 1);
@@ -60,6 +68,12 @@ export default function ConcertDetailScreen() {
     extrapolate: 'clamp',
   });
 
+  const stickyHeaderOpacity = scrollY.interpolate({
+    inputRange: [170, 240],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
   const handleShare = async () => {
     Haptics.selectionAsync().catch(() => {});
     try {
@@ -71,8 +85,40 @@ export default function ConcertDetailScreen() {
     }
   };
 
+  const handleOpenMaps = () => {
+    Haptics.selectionAsync().catch(() => {});
+    const query = encodeURIComponent(
+      `${concert.fullAddress || `${concert.venue}, ${concert.city}`}, Indonesia`
+    );
+    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`).catch(() => {});
+  };
+
+  const handleProceedCheckout = () => {
+    if (remainingQuota <= 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    router.push({
+      pathname: '/checkout',
+      params: { concertId: concert.id, tier: selectedTierKey },
+    });
+  };
+
   return (
     <View style={styles.screen}>
+      {/* Smooth Fade-in Top Header Background */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.stickyTopBg,
+          {
+            paddingTop: insets.top + 8,
+            opacity: stickyHeaderOpacity,
+          },
+        ]}>
+        <Text style={styles.stickyTopTitle} numberOfLines={1}>
+          {concert.shortTitle}
+        </Text>
+      </Animated.View>
+
       {/* Fixed Floating Top Bar */}
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} style={styles.topIconBtn}>
@@ -103,23 +149,28 @@ export default function ConcertDetailScreen() {
         scrollEventThrottle={16}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
+          { useNativeDriver: Platform.OS !== 'web' }
         )}
-        contentContainerStyle={{ paddingBottom: 130 }}>
+        contentContainerStyle={{ paddingBottom: 136 }}>
         {/* Parallax Header Poster */}
         <View style={styles.posterContainer}>
-          <Animated.Image
-            source={concert.image}
+          <Animated.View
             style={[
               styles.posterImage,
               {
                 transform: [{ translateY: imageTranslateY }, { scale: imageScale }],
               },
-            ]}
-            resizeMode="cover"
-          />
+            ]}>
+            <AppImage
+              source={concert.image}
+              webUri={concert.webImage}
+              fallbackLabel={concert.shortTitle}
+              style={styles.posterImageFill}
+              resizeMode="cover"
+            />
+          </Animated.View>
           <LinearGradient
-            colors={['rgba(17,25,46,0.35)', 'rgba(17,25,46,0.1)', 'rgba(245,242,235,1)']}
+            colors={['rgba(17,25,46,0.38)', 'rgba(17,25,46,0.12)', 'rgba(245,242,235,1)']}
             locations={[0, 0.55, 1]}
             style={styles.posterGradient}
           />
@@ -131,10 +182,28 @@ export default function ConcertDetailScreen() {
             <View style={styles.genreBadge}>
               <Text style={styles.genreBadgeText}>{concert.genre.toUpperCase()}</Text>
             </View>
-            <View style={styles.quotaBadge}>
-              <View style={styles.quotaDot} />
-              <Text style={styles.quotaText}>
-                {remainingQuota} / {concert.initialQuota} Kuota Tersedia
+            <View
+              style={[
+                styles.quotaBadge,
+                remainingQuota <= 0 && styles.quotaBadgeEmpty,
+                isLowQuota && styles.quotaBadgeLow,
+              ]}>
+              <View
+                style={[
+                  styles.quotaDot,
+                  remainingQuota <= 0 && { backgroundColor: Colors.danger },
+                  isLowQuota && { backgroundColor: Colors.warning },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.quotaText,
+                  remainingQuota <= 0 && { color: Colors.danger },
+                  isLowQuota && { color: Colors.warning },
+                ]}>
+                {remainingQuota <= 0
+                  ? 'Tiket Habis'
+                  : `${remainingQuota} / ${concert.initialQuota} Kuota (${quotaPct}%)`}
               </Text>
             </View>
           </View>
@@ -149,26 +218,35 @@ export default function ConcertDetailScreen() {
                 <Ionicons name="calendar-outline" size={17} color={Colors.navy} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.metaLabel}>Tanggal & Waktu</Text>
+                <Text style={styles.metaLabel}>Tanggal, Jam & Open Gate</Text>
                 <Text style={styles.metaValue}>
-                  {formatDateFull(concert.date)} • {concert.time}
+                  {formatDateFull(concert.date)} • {concert.time} (Gate {concert.openGate})
                 </Text>
               </View>
             </View>
 
             <View style={styles.metaDivider} />
 
-            <View style={styles.metaRow}>
+            <Pressable onPress={handleOpenMaps} style={styles.metaRow}>
               <View style={styles.metaIcon}>
                 <Ionicons name="location-outline" size={17} color={Colors.navy} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.metaLabel}>Venue & Kota</Text>
+                <Text style={styles.metaLabel}>Alamat Lengkap Venue (Ketuk untuk Peta)</Text>
                 <Text style={styles.metaValue}>
-                  {concert.venue}, {concert.city}
+                  {concert.venueName || concert.venue}
+                </Text>
+                <Text style={[styles.metaLabel, { marginTop: 2, color: Colors.textMuted }]}>
+                  {concert.addressDetail ? `${concert.addressDetail}, ` : ''}
+                  {[concert.city, concert.province].filter(Boolean).join(', ')}
+                  {concert.postalCode ? ` • Kode Pos ${concert.postalCode}` : ''}
                 </Text>
               </View>
-            </View>
+              <View style={styles.mapsPill}>
+                <Text style={styles.mapsPillText}>Maps</Text>
+                <Ionicons name="open-outline" size={12} color={Colors.navy} />
+              </View>
+            </Pressable>
 
             <View style={styles.metaDivider} />
 
@@ -183,6 +261,40 @@ export default function ConcertDetailScreen() {
             </View>
           </View>
 
+          {/* Lineup Artis */}
+          {concert.artists.length > 0 && (
+            <View style={{ marginBottom: 20 }}>
+              <Text style={styles.sectionHeading}>Lineup Penampil</Text>
+              <View style={styles.artistChipRow}>
+                {concert.artists.map((artistName) => {
+                  const matchedArtist = ARTISTS.find(
+                    (a) =>
+                      artistName.toLowerCase().includes(a.name.toLowerCase()) ||
+                      a.name.toLowerCase().includes(artistName.toLowerCase())
+                  );
+                  return (
+                    <View key={artistName} style={styles.artistChip}>
+                      {matchedArtist ? (
+                        <AppImage
+                          source={matchedArtist.image}
+                          webUri={matchedArtist.webImage}
+                          fallbackLabel={matchedArtist.name}
+                          style={styles.artistChipAvatar}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View style={styles.artistChipIcon}>
+                          <Ionicons name="mic-outline" size={13} color={Colors.gold} />
+                        </View>
+                      )}
+                      <Text style={styles.artistChipName}>{artistName}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
           {/* Description */}
           <Text style={styles.sectionHeading}>Tentang Konser</Text>
           <Text style={styles.description}>{concert.description}</Text>
@@ -190,6 +302,7 @@ export default function ConcertDetailScreen() {
           {/* Mini Stage Layout */}
           <View style={{ marginTop: 22 }}>
             <MiniStageLayout
+              tiers={concert.tiers}
               selectedTier={selectedTierKey}
               onSelectTier={setSelectedTierKey}
             />
@@ -254,6 +367,17 @@ export default function ConcertDetailScreen() {
               );
             })}
           </View>
+
+          {/* Guarantee Card */}
+          <View style={styles.guaranteeCard}>
+            <Ionicons name="shield-checkmark-outline" size={20} color={Colors.navy} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.guaranteeTitle}>Jaminan E-Tiket Resmi sonata</Text>
+              <Text style={styles.guaranteeDesc}>
+                E-Tiket resmi dikirim otomatis ke email pemesan dan langsung tersimpan di tab Tiket Saya.
+              </Text>
+            </View>
+          </View>
         </View>
       </Animated.ScrollView>
 
@@ -282,10 +406,7 @@ export default function ConcertDetailScreen() {
         </View>
 
         <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-            setCheckoutOpen(true);
-          }}
+          onPress={handleProceedCheckout}
           disabled={remainingQuota <= 0}
           style={({ pressed }) => [
             styles.orderBtn,
@@ -293,18 +414,11 @@ export default function ConcertDetailScreen() {
             remainingQuota <= 0 && { opacity: 0.5 },
           ]}>
           <Text style={styles.orderBtnText}>
-            {remainingQuota <= 0 ? 'Habis' : 'Pesan Tiket'}
+            {remainingQuota <= 0 ? 'Habis' : 'Lanjut Transaksi'}
           </Text>
-          <Ionicons name="ticket-outline" size={17} color={Colors.navy} />
+          <Ionicons name="arrow-forward" size={17} color={Colors.navy} />
         </Pressable>
       </View>
-
-      <CheckoutSheet
-        visible={checkoutOpen}
-        concert={concert}
-        tier={selectedTier}
-        onClose={() => setCheckoutOpen(false)}
-      />
     </View>
   );
 }
@@ -313,6 +427,26 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.cream,
+  },
+  stickyTopBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 98,
+    backgroundColor: Colors.navy,
+    zIndex: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 112,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(200, 169, 126, 0.28)',
+  },
+  stickyTopTitle: {
+    fontFamily: FontFamily.serifBold,
+    fontSize: 16,
+    color: Colors.cream,
+    marginTop: 6,
   },
   topBar: {
     position: 'absolute',
@@ -331,7 +465,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(26, 37, 66, 0.72)',
+    backgroundColor: 'rgba(26, 37, 66, 0.78)',
     borderWidth: 1,
     borderColor: 'rgba(200, 169, 126, 0.35)',
     alignItems: 'center',
@@ -346,8 +480,18 @@ const styles = StyleSheet.create({
     width: '100%',
     height: HEADER_HEIGHT + 40,
   },
+  posterImageFill: {
+    width: '100%',
+    height: HEADER_HEIGHT + 40,
+  },
   posterGradient: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   body: {
     paddingHorizontal: 20,
@@ -358,6 +502,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
+    gap: 8,
   },
   genreBadge: {
     backgroundColor: Colors.navy,
@@ -379,6 +524,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.pill,
+  },
+  quotaBadgeLow: {
+    backgroundColor: Colors.warningBg,
+  },
+  quotaBadgeEmpty: {
+    backgroundColor: Colors.dangerBg,
   },
   quotaDot: {
     width: 6,
@@ -437,9 +588,60 @@ const styles = StyleSheet.create({
     color: Colors.navy,
     marginTop: 1,
   },
+  mapsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.cream,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+  },
+  mapsPillText: {
+    fontFamily: FontFamily.sansBold,
+    fontSize: 11,
+    color: Colors.navy,
+  },
   metaDivider: {
     height: 1,
     backgroundColor: Colors.border,
+  },
+  artistChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  artistChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.pill,
+    paddingVertical: 5,
+    paddingLeft: 5,
+    paddingRight: 12,
+  },
+  artistChipAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+  },
+  artistChipIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: Colors.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  artistChipName: {
+    fontFamily: FontFamily.sansSemiBold,
+    fontSize: 12,
+    color: Colors.navy,
   },
   sectionHeading: {
     fontFamily: FontFamily.serifBold,
@@ -513,6 +715,29 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.sans,
     fontSize: 12,
     lineHeight: 18,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  guaranteeCard: {
+    marginTop: 18,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  guaranteeTitle: {
+    fontFamily: FontFamily.sansBold,
+    fontSize: 13,
+    color: Colors.navy,
+  },
+  guaranteeDesc: {
+    fontFamily: FontFamily.sans,
+    fontSize: 12,
+    lineHeight: 17,
     color: Colors.textMuted,
     marginTop: 2,
   },

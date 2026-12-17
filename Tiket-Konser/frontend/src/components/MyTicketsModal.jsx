@@ -1,26 +1,55 @@
 import { useState, useEffect } from 'react'
 import QRCode from 'qrcode'
+import { checkoutApi, getStoredSession } from '../api'
 
 export default function MyTicketsModal({ isOpen, onClose }) {
   const [tickets, setTickets] = useState([])
+  const [loading, setLoading] = useState(false)
   const [selectedTicket, setSelectedTicket] = useState(null)
   const [qrMap, setQrMap] = useState({})
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return
+    let active = true
+
+    const loadTickets = async () => {
+      setLoading(true)
+      const session = getStoredSession()
       try {
-        const stored = JSON.parse(localStorage.getItem('my_tickets') || '[]')
-        setTickets(stored)
-        if (stored.length > 0) {
-          setSelectedTicket(stored[0])
+        if (session?.token || session?.user?.email) {
+          const res = await checkoutApi.myTickets(session?.token, session?.user?.email)
+          if (active && Array.isArray(res.tickets)) {
+            setTickets(res.tickets)
+            localStorage.setItem('my_tickets', JSON.stringify(res.tickets))
+            setSelectedTicket(res.tickets[0] || null)
+            setLoading(false)
+            return
+          }
         }
       } catch {
-        setTickets([])
+        // Fallback to local cache below if backend is unreachable
       }
+
+      if (!active) return
+      try {
+        const stored = JSON.parse(localStorage.getItem('my_tickets') || '[]')
+        const list = Array.isArray(stored) ? stored : []
+        setTickets(list)
+        setSelectedTicket(list[0] || null)
+      } catch {
+        setTickets([])
+        setSelectedTicket(null)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadTickets()
+    return () => {
+      active = false
     }
   }, [isOpen])
 
-  // Generate QR codes for tickets
   useEffect(() => {
     tickets.forEach((t) => {
       const code = t.ticketCode || t.id || 'SONATA-TICKET'
@@ -47,15 +76,6 @@ export default function MyTicketsModal({ isOpen, onClose }) {
     window.print()
   }
 
-  const handleDelete = (ticketId) => {
-    const updated = tickets.filter((t) => t.id !== ticketId && t.ticketCode !== ticketId)
-    setTickets(updated)
-    localStorage.setItem('my_tickets', JSON.stringify(updated))
-    if (selectedTicket && (selectedTicket.id === ticketId || selectedTicket.ticketCode === ticketId)) {
-      setSelectedTicket(updated.length > 0 ? updated[0] : null)
-    }
-  }
-
   return (
     <div
       style={{
@@ -78,7 +98,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
           border: '1px solid #E5E7EB',
           borderRadius: 16,
           width: '100%',
-          maxWidth: 920,
+          maxWidth: 940,
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
@@ -128,7 +148,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                 Tiket Saya ({tickets.length})
               </h2>
               <p style={{ margin: 0, color: '#4B5563', fontSize: '0.78rem' }}>
-                Daftar E-Tiket resmi dengan QR Code untuk akses gate venue
+                Daftar E-Tiket resmi yang tersimpan di akun Anda &amp; dikirim ke email terdaftar
               </p>
             </div>
           </div>
@@ -145,7 +165,6 @@ export default function MyTicketsModal({ isOpen, onClose }) {
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              transition: 'background 0.2s',
             }}
           >
             ✕
@@ -154,7 +173,11 @@ export default function MyTicketsModal({ isOpen, onClose }) {
 
         {/* Body */}
         <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minHeight: 420 }}>
-          {tickets.length === 0 ? (
+          {loading ? (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6B7280', fontSize: '0.9rem' }}>
+              Memuat daftar E-Tiket Anda…
+            </div>
+          ) : tickets.length === 0 ? (
             <div
               style={{
                 flex: 1,
@@ -194,8 +217,8 @@ export default function MyTicketsModal({ isOpen, onClose }) {
               >
                 Belum ada tiket yang dibeli
               </h3>
-              <p style={{ color: '#5A657D', fontSize: '0.82rem', maxWidth: 300, lineHeight: 1.5, marginBottom: 20 }}>
-                Kamu belum memiliki transaksi tiket aktif. Jelajahi konser musik menarik dan pesan tiket sekarang.
+              <p style={{ color: '#5A657D', fontSize: '0.82rem', maxWidth: 320, lineHeight: 1.5, marginBottom: 20 }}>
+                Setiap pembelian tiket yang lunas akan langsung tersimpan di sini dan dikirimkan otomatis ke email Anda.
               </p>
               <button
                 onClick={onClose}
@@ -230,10 +253,15 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                 }}
               >
                 {tickets.map((t) => {
-                  const isSelected = selectedTicket && (selectedTicket.id === t.id || selectedTicket.ticketCode === t.ticketCode)
+                  const key = t.id || t.ticketCode
+                  const isSelected =
+                    selectedTicket &&
+                    (selectedTicket.id === t.id || selectedTicket.ticketCode === t.ticketCode)
+                  const tierLabel = t.tierName || t.tier || 'FESTIVAL'
+                  const venueLabel = t.venueName || t.location || 'Venue Konser'
                   return (
                     <div
-                      key={t.id || t.ticketCode}
+                      key={key}
                       onClick={() => setSelectedTicket(t)}
                       style={{
                         padding: '14px',
@@ -254,7 +282,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                             letterSpacing: '0.05em',
                           }}
                         >
-                          {t.tier || 'FESTIVAL'} • {t.quantity || 1} TIKET
+                          {tierLabel} • {t.quantity || 1} TIKET
                         </span>
                         <span style={{ fontSize: '0.68rem', color: '#6B7280', fontFamily: 'monospace' }}>
                           #{t.ticketCode || t.id}
@@ -275,7 +303,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                         {t.eventTitle || t.title || 'Event Musik'}
                       </h4>
                       <p style={{ margin: 0, color: '#4B5563', fontSize: '0.74rem' }}>
-                        📅 {t.eventDate || t.date || '2026'} • 📍 {t.location || 'Jakarta'}
+                        📅 {t.eventDate || t.date || '-'} • 📍 {venueLabel}
                       </p>
                     </div>
                   )
@@ -298,7 +326,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                   <div
                     style={{
                       width: '100%',
-                      maxWidth: 420,
+                      maxWidth: 440,
                       background: '#FFFFFF',
                       borderRadius: 14,
                       border: '1px solid #E5E7EB',
@@ -312,7 +340,6 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                         background: '#0066CC',
                         padding: '16px 20px',
                         color: '#fff',
-                        position: 'relative',
                       }}
                     >
                       <span
@@ -337,21 +364,20 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                       >
                         {selectedTicket.eventTitle || selectedTicket.title}
                       </h3>
-                      <p style={{ margin: 0, fontSize: '0.76rem', opacity: 0.85 }}>
-                        {selectedTicket.organizer ? `Promotor: ${selectedTicket.organizer}` : 'Tiket Masuk Resmi'}
+                      <p style={{ margin: 0, fontSize: '0.76rem', opacity: 0.88 }}>
+                        {selectedTicket.orderCode ? `Kode Pesanan: ${selectedTicket.orderCode}` : 'Tiket Masuk Resmi (Lunas)'}
                       </p>
                     </div>
 
                     {/* QR Code Section */}
                     <div
                       style={{
-                        padding: '24px 20px',
+                        padding: '22px 20px',
                         textAlign: 'center',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         borderBottom: '1px dashed #E5E7EB',
-                        position: 'relative',
                         background: '#FFFFFF',
                       }}
                     >
@@ -389,8 +415,8 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                       >
                         {selectedTicket.ticketCode || selectedTicket.id}
                       </span>
-                      <span style={{ fontSize: '0.7rem', color: '#6B6E7A', marginTop: 4 }}>
-                        Tunjukkan QR Code ini pada scanner gate masuk konser
+                      <span style={{ fontSize: '0.71rem', color: '#6B6E7A', marginTop: 4 }}>
+                        Kode booking resmi untuk penukaran wristband di pintu masuk venue
                       </span>
                     </div>
 
@@ -399,7 +425,7 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                       <div>
                         <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Kategori / Tier</span>
                         <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#111827' }}>
-                          {selectedTicket.tier || 'FESTIVAL'} ({selectedTicket.quantity || 1}x)
+                          {selectedTicket.tierName || selectedTicket.tier || 'FESTIVAL'} ({selectedTicket.quantity || 1}x)
                         </span>
                       </div>
                       <div>
@@ -411,19 +437,26 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                       <div>
                         <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Tanggal Acara</span>
                         <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#111827' }}>
-                          {selectedTicket.eventDate || selectedTicket.date || 'Oktober 2026'}
+                          {selectedTicket.eventDate || selectedTicket.date || '-'}
                         </span>
                       </div>
                       <div>
-                        <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Lokasi Venue</span>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#111827' }}>
-                          {selectedTicket.location || 'Jakarta'}
+                        <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Email Penerima</span>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#111827', wordBreak: 'break-all' }}>
+                          {selectedTicket.buyerEmail || '-'}
                         </span>
                       </div>
                       <div style={{ gridColumn: 'span 2' }}>
-                        <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Total Pembayaran</span>
+                        <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Venue &amp; Alamat Lengkap</span>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#111827', lineHeight: 1.45, display: 'block' }}>
+                          {selectedTicket.venueName ? `${selectedTicket.venueName} — ` : ''}
+                          {selectedTicket.fullAddress || selectedTicket.location || '-'}
+                        </span>
+                      </div>
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <span style={{ fontSize: '0.68rem', color: '#6B6E7A', display: 'block' }}>Total Pembayaran (Lunas)</span>
                         <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0066CC', fontFamily: "'Space Grotesk', sans-serif" }}>
-                          Rp {Number(selectedTicket.total || selectedTicket.price || 0).toLocaleString('id-ID')} ({selectedTicket.paymentMethod?.toUpperCase() || 'QRIS'})
+                          Rp {Number(selectedTicket.totalPaid ?? selectedTicket.total ?? selectedTicket.price ?? 0).toLocaleString('id-ID')} ({String(selectedTicket.paymentMethod || 'QRIS').toUpperCase()})
                         </span>
                       </div>
                     </div>
@@ -439,19 +472,9 @@ export default function MyTicketsModal({ isOpen, onClose }) {
                         alignItems: 'center',
                       }}
                     >
-                      <button
-                        onClick={() => handleDelete(selectedTicket.id || selectedTicket.ticketCode)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#DC2626',
-                          fontSize: '0.72rem',
-                          cursor: 'pointer',
-                          fontWeight: 600,
-                        }}
-                      >
-                        Hapus Riwayat
-                      </button>
+                      <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>
+                        ✓ Tersalin di Email &amp; Tiket Saya
+                      </span>
                       <button
                         onClick={handlePrint}
                         style={{

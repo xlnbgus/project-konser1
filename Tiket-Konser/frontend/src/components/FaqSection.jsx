@@ -19,7 +19,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Bagaimana cara masuk gate venue pada hari H konser?',
-    a: 'Cukup buka web sonata di HP kamu, klik menu "Tiket Saya", dan perlihatkan QR Code e-tiket kepada staf gate konser untuk discan. Jangan lupa membawa kartu identitas resmi (KTP / SIM / Paspor) yang sesuai dengan nama pemesan.',
+    a: 'Cukup buka web atau aplikasi sonata di HP kamu, buka menu "Tiket Saya" atau email konfirmasi pembelian, lalu tunjukkan kode booking E-Tiket beserta kartu identitas resmi (KTP / SIM / Paspor) yang sesuai dengan nama pemesan kepada petugas pintu masuk konser.',
   },
 ]
 

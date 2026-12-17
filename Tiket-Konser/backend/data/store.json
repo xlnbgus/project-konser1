@@ -92,7 +92,14 @@
       "category": "Festival",
       "organizer": "Demajors x Dyandra",
       "image": "/events/synchronize-fest.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "Gambir Expo Kemayoran",
+      "addressDetail": "Jl. Benyamin Sueb Arena PRJ Kemayoran, Pademangan Timur",
+      "city": "Jakarta Pusat",
+      "province": "DKI Jakarta",
+      "postalCode": "10620",
+      "imageUrl": "/uploads/seed/synchronize-fest.jpg",
+      "quota": 100
     },
     {
       "id": 102,
@@ -104,7 +111,14 @@
       "category": "Festival",
       "organizer": "Ismaya Live",
       "image": "/events/wethefest.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "GBK Sports Complex",
+      "addressDetail": "Jl. Pintu Satu Senayan, Gelora, Tanah Abang",
+      "city": "Jakarta Pusat",
+      "province": "DKI Jakarta",
+      "postalCode": "10270",
+      "imageUrl": "/uploads/seed/wethefest.jpg",
+      "quota": 100
     },
     {
       "id": 103,
@@ -116,7 +130,14 @@
       "category": "Festival",
       "organizer": "Boss Creator",
       "image": "/events/pestapora.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "JIExpo Kemayoran",
+      "addressDetail": "Jl. H. Benyamin Sueb, Kemayoran, dekat Pintu 6A JIExpo",
+      "city": "Jakarta Pusat",
+      "province": "DKI Jakarta",
+      "postalCode": "10620",
+      "imageUrl": "/uploads/seed/pestapora.jpg",
+      "quota": 100
     },
     {
       "id": 104,
@@ -128,7 +149,14 @@
       "category": "Festival",
       "organizer": "Ismaya Live",
       "image": "/events/dwp-fest.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "JIExpo Kemayoran Hall D2",
+      "addressDetail": "Jl. Benyamin Sueb Kav. B1, Arena JIExpo Kemayoran",
+      "city": "Jakarta Pusat",
+      "province": "DKI Jakarta",
+      "postalCode": "10620",
+      "imageUrl": "/uploads/seed/dwp-fest.jpg",
+      "quota": 100
     },
     {
       "id": 1,
@@ -140,7 +168,14 @@
       "category": "Konser",
       "organizer": "TipTip",
       "image": "/artists/ungu.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "ICE BSD Hall 5-6",
+      "addressDetail": "Jl. BSD Grand Boulevard Raya No. 1, Pagedangan",
+      "city": "Kabupaten Tangerang",
+      "province": "Banten",
+      "postalCode": "15339",
+      "imageUrl": "/uploads/seed/ungu.jpg",
+      "quota": 100
     },
     {
       "id": 2,
@@ -152,7 +187,14 @@
       "category": "Konser",
       "organizer": "PK Entertainment",
       "image": "/artists/westlife.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "Stadion Utama Gelora Bung Karno",
+      "addressDetail": "Jl. Pintu Satu Senayan No. 1, Gelora, Tanah Abang",
+      "city": "Jakarta Pusat",
+      "province": "DKI Jakarta",
+      "postalCode": "10270",
+      "imageUrl": "/uploads/seed/westlife.jpg",
+      "quota": 100
     },
     {
       "id": 3,
@@ -164,7 +206,14 @@
       "category": "Sports",
       "organizer": "Provaliant Sports",
       "image": "/events/snoopy-run.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "Tangerang Selatan",
+      "addressDetail": "Kawasan Tangerang Selatan",
+      "city": "Tangerang Selatan",
+      "province": "DKI Jakarta",
+      "postalCode": "10270",
+      "imageUrl": "/uploads/seed/synchronize-fest.jpg",
+      "quota": 100
     },
     {
       "id": 4,
@@ -176,7 +225,14 @@
       "category": "Stand Up",
       "organizer": "Majelis Lucu Indonesia",
       "image": "/events/standup-comedy.jpg",
-      "status": "available"
+      "status": "available",
+      "venueName": "Teater Jakarta, TIM",
+      "addressDetail": "Kawasan Teater Jakarta, TIM",
+      "city": "Teater Jakarta, TIM",
+      "province": "DKI Jakarta",
+      "postalCode": "10270",
+      "imageUrl": "/uploads/seed/synchronize-fest.jpg",
+      "quota": 100
     }
   ],
   "promos": [
@@ -318,6 +374,49 @@
       "buyerEmail": "guest-1786172829762@konserojol.com",
       "status": "pending",
       "createdAt": "2026-08-08T07:07:09.763Z"
+    }
+  ],
+  "tickets": [],
+  "sentEmails": [
+    {
+      "sent": true,
+      "mode": "smtp",
+      "to": "gilangbastian154@gmail.com",
+      "subject": "[sonata E-Ticket] UNGU – Waktu yang Dinanti Final Chapter — Kode Booking SNT-857657",
+      "messageId": "<2cc1a870-f3ba-66d9-eb84-7f69b66faf56@gmail.com>",
+      "sentAt": "2026-12-17T08:41:28.622Z"
+    },
+    {
+      "sent": true,
+      "mode": "nodemailer-local",
+      "to": "gilangbastian666@gmail.com",
+      "subject": "[sonata E-Ticket] Noah – The Great Journey Live — Kode Booking SNT-826920",
+      "messageId": "<eeb77c15-9191-c862-487d-7eb6913bb452@sonata.id>",
+      "sentAt": "2026-12-17T08:32:29.787Z"
+    },
+    {
+      "sent": true,
+      "mode": "nodemailer-local",
+      "to": "gilangbastian154@gmail.com",
+      "subject": "[sonata E-Ticket] Hindia — Kode Booking SNT-955197",
+      "messageId": "<bdae2e33-45d5-0673-6120-1fc118c9cfef@sonata.id>",
+      "sentAt": "2026-12-17T08:20:58.248Z"
+    },
+    {
+      "sent": true,
+      "mode": "nodemailer-local",
+      "to": "pembeli1797494478228619@example.com",
+      "subject": "[sonata E-Ticket] Jazz Under The Stars 2026 — Kode Booking SNT-106073",
+      "messageId": "<f4c1fc81-f3d1-ac22-d575-31448c92e9fd@sonata.id>",
+      "sentAt": "2026-12-17T08:01:18.506Z"
+    },
+    {
+      "sent": true,
+      "mode": "nodemailer-local",
+      "to": "gilangbastian980@gmail.com",
+      "subject": "[sonata E-Ticket] Raisa Live in Concert Jakarta — Kode Booking SNT-272587",
+      "messageId": "<9807fa27-12ee-5624-41a0-d417bfdc8123@sonata.id>",
+      "sentAt": "2026-12-17T07:47:02.910Z"
     }
   ],
   "ticketCategories": [],

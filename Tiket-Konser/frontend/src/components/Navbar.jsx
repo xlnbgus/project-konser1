@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import MyTicketsModal from './MyTicketsModal'
 import AuthModal from './AuthModal'
 import { showToast } from './Toast'
+import { checkoutApi, clearStoredSession, getStoredSession } from '../api'
 
 const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 'Semua', onCategoryChange = () => {} }) => {
   const [scrollY, setScrollY] = useState(0)
@@ -13,15 +14,28 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
   const [currentUser, setCurrentUser] = useState(null)
 
   // Sync ticket count & user session
-  const syncState = () => {
+  const syncState = async () => {
     try {
-      const tickets = JSON.parse(localStorage.getItem('my_tickets') || '[]')
-      setTicketCount(tickets.length)
-      const user = JSON.parse(localStorage.getItem('user_session') || 'null')
+      const session = getStoredSession()
+      const user = session?.user || null
       setCurrentUser(user)
+      if (session?.token && user?.role === 'user') {
+        const res = await checkoutApi.myTickets(session.token, user.email)
+        if (Array.isArray(res.tickets)) {
+          setTicketCount(res.tickets.length)
+          localStorage.setItem('my_tickets', JSON.stringify(res.tickets))
+          return
+        }
+      }
+      const tickets = JSON.parse(localStorage.getItem('my_tickets') || '[]')
+      setTicketCount(Array.isArray(tickets) ? tickets.length : 0)
     } catch {
-      setTicketCount(0)
-      setCurrentUser(null)
+      try {
+        const tickets = JSON.parse(localStorage.getItem('my_tickets') || '[]')
+        setTicketCount(Array.isArray(tickets) ? tickets.length : 0)
+      } catch {
+        setTicketCount(0)
+      }
     }
   }
 
@@ -66,8 +80,10 @@ const Navbar = ({ searchQuery = '', onSearchChange = () => {}, activeCategory = 
   const isDeepScrolled = scrollY > 120
 
   const handleLogout = () => {
-    localStorage.removeItem('user_session')
+    clearStoredSession()
+    localStorage.removeItem('my_tickets')
     setCurrentUser(null)
+    setTicketCount(0)
     showToast('Berhasil keluar dari akun.')
   }
 

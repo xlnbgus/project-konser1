@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Modal from './Modal'
+import { eventsApi, resolveMediaUrl } from '../api'
 
 import syncFestImg from '../assets/events/synchronize-fest.jpg'
 import wtfImg from '../assets/events/wethefest.jpg'
@@ -12,20 +13,10 @@ import raisaImg from '../assets/artists/raisa.jpg'
 
 const NON_MUSIC_CATEGORIES = new Set(['Stand Up', 'Sports', 'Theater'])
 
-const DEMO_EVENTS = [
-  { id: 101, title: 'Synchronize Festival 2026', location: 'Gambir Expo Kemayoran, Jakarta', date: '2026-10-03', price: 450000, category: 'Indie', organizer: 'Demajors x Dyandra', status: 'available', image: syncFestImg },
-  { id: 102, title: 'We The Fest (WTF) 2026', location: 'GBK Sports Complex, Jakarta', date: '2026-08-21', price: 750000, category: 'Pop', organizer: 'Ismaya Live', status: 'available', image: wtfImg },
-  { id: 103, title: 'Pestapora 2026', location: 'JIExpo Kemayoran, Jakarta', date: '2026-09-18', price: 550000, category: 'Indie', organizer: 'Boss Creator', status: 'available', image: pestaporaImg },
-  { id: 104, title: 'Djakarta Warehouse Project (DWP) 2026', location: 'JIExpo Kemayoran, Jakarta', date: '2026-12-11', price: 950000, category: 'EDM', organizer: 'Ismaya Live', status: 'available', image: dwpImg },
-  { id: 1, title: 'UNGU – Waktu yang Dinanti Final Chapter', location: 'ICE BSD, Tangerang', date: '2026-10-30', price: 550000, category: 'Pop', organizer: 'TipTip', status: 'available', image: unguImg },
-  { id: 2, title: 'Westlife World Tour 2026', location: 'GBK Stadium, Jakarta', date: '2026-09-15', price: 750000, category: 'Pop', organizer: 'PK Entertainment', status: 'available', image: westlifeImg },
-  { id: 5, title: 'Dewa 19 All Stars Stadium Tour', location: 'Gelora Bung Karno, Jakarta', date: '2026-12-22', price: 650000, category: 'Rock', organizer: 'Otello Asia', status: 'available', image: dewa19Img },
-  { id: 7, title: 'Raisa Live in Concert Jakarta', location: 'Tennis Indoor Senayan, Jakarta', date: '2026-12-12', price: 600000, category: 'Jazz', organizer: 'JUNI Concert', status: 'available', image: raisaImg },
-]
-
 function resolveImage(ev) {
+  const media = resolveMediaUrl(ev.imageUrl || (typeof ev.image === 'string' ? ev.image : ''))
+  if (media) return media
   if (ev.image && typeof ev.image !== 'string') return ev.image
-  if (ev.image && typeof ev.image === 'string' && (ev.image.startsWith('/') || ev.image.startsWith('http'))) return ev.image
   const t = (ev.title || '').toLowerCase()
   if (t.includes('synchronize')) return syncFestImg
   if (t.includes('we the fest') || t.includes('wtf')) return wtfImg
@@ -65,23 +56,41 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
   const [events, setEvents] = useState([])
   const [fetchLoading, setFetchLoading] = useState(true)
   const [selectedLocation, setSelectedLocation] = useState(null)
+  const [syncTick, setSyncTick] = useState(0)
 
   useEffect(() => {
-    setFetchLoading(true)
-    fetch('/api/events')
-      .then(res => res.json())
-      .then(data => {
-        const list = Array.isArray(data.events) ? data.events.filter(ev => !NON_MUSIC_CATEGORIES.has(ev.category)) : []
-        setEvents(list.length > 0 ? list : DEMO_EVENTS)
-      })
-      .catch(() => setEvents(DEMO_EVENTS))
-      .finally(() => setFetchLoading(false))
+    const onSync = () => setSyncTick((t) => t + 1)
+    window.addEventListener('sonata:sync', onSync)
+    return () => window.removeEventListener('sonata:sync', onSync)
   }, [])
+
+  useEffect(() => {
+    let mounted = true
+    setFetchLoading(true)
+    eventsApi
+      .list()
+      .then((data) => {
+        if (!mounted) return
+        const list = Array.isArray(data.events)
+          ? data.events.filter((ev) => !NON_MUSIC_CATEGORIES.has(ev.category))
+          : []
+        setEvents(list)
+      })
+      .catch(() => {
+        if (mounted) setEvents([])
+      })
+      .finally(() => {
+        if (mounted) setFetchLoading(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [syncTick])
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const filteredList = events.filter(ev => {
     if (!normalizedQuery) return true
-    const hay = [ev.title, ev.location, ev.category, ev.date, ev.organizer].join(' ').toLowerCase()
+    const hay = [ev.title, ev.location, ev.venueName, ev.city, ev.province, ev.fullAddress, ev.category, ev.date, ev.organizer].join(' ').toLowerCase()
     return hay.includes(normalizedQuery)
   })
 
@@ -204,8 +213,11 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
                         <svg width="11" height="11" fill="none" stroke="#5A657D" strokeWidth="2" viewBox="0 0 24 24">
                           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
                         </svg>
-                        <span style={{ fontSize: '0.78rem', color: '#5A657D', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {ev.location}
+                        <span
+                          title={ev.fullAddress || ev.location}
+                          style={{ fontSize: '0.78rem', color: '#5A657D', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                          {ev.venueName ? `${ev.venueName}${ev.city ? `, ${ev.city}` : ''}` : ev.location}
                         </span>
                       </div>
                       <span style={{
@@ -254,23 +266,27 @@ export default function UpcomingEvents({ searchQuery = '', onSelectEvent }) {
       <Modal
         isOpen={Boolean(selectedLocation)}
         onClose={() => setSelectedLocation(null)}
-        title={selectedLocation?.location || 'Lokasi Event'}
-        description={`Lihat titik lokasi ${selectedLocation?.title || 'event'} dan arahkan dengan Google Maps.`}
+        title={selectedLocation?.venueName || selectedLocation?.location || 'Lokasi Event'}
+        description={`Alamat lengkap penyelenggaraan ${selectedLocation?.title || 'event'}.`}
         ctaLabel="Buka di Google Maps"
-        onCta={() => window.open(getMapsUrl(selectedLocation?.location), '_blank')}
+        onCta={() => window.open(getMapsUrl(selectedLocation?.fullAddress || selectedLocation?.location), '_blank')}
         secondaryLabel="Tutup"
         closeOnCta={false}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ padding: '12px 14px', borderRadius: 8, background: '#F9FAFB', border: '1px solid #E5E7EB', color: '#111827' }}>
-            <strong style={{ display: 'block', marginBottom: 4, fontSize: '0.86rem', color: '#4B5563', fontWeight: 600 }}>Alamat</strong>
-            <span style={{ fontSize: '0.9rem' }}>{selectedLocation?.location}</span>
+            <strong style={{ display: 'block', marginBottom: 4, fontSize: '0.84rem', color: '#1A2542', fontWeight: 700 }}>
+              {selectedLocation?.venueName || selectedLocation?.location}
+            </strong>
+            <span style={{ fontSize: '0.86rem', color: '#4B5563', lineHeight: 1.5, display: 'block' }}>
+              {selectedLocation?.fullAddress || selectedLocation?.location}
+            </span>
           </div>
           <div style={{ width: '100%', height: 0, paddingBottom: '56.25%', position: 'relative', borderRadius: 10, overflow: 'hidden', border: '1px solid #E5E7EB' }}>
             {selectedLocation && (
               <iframe
                 title="Event location map"
-                src={getMapsEmbedUrl(selectedLocation.location)}
+                src={getMapsEmbedUrl(selectedLocation.fullAddress || selectedLocation.location)}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"

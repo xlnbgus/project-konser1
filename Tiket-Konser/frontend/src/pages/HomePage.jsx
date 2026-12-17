@@ -22,7 +22,8 @@ export default function HomePage() {
   useScrollReveal([activeCategory, searchQuery])
 
   const handleSelectEvent = (event) => {
-    navigate('/detail', { state: { event } })
+    const id = event?.id
+    navigate(id ? `/detail?id=${encodeURIComponent(id)}` : '/detail', { state: { event } })
   }
 
   return (

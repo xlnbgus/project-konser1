@@ -14,7 +14,10 @@ export const Colors = {
   textSubtle: '#8E8A80',
   success: '#1E6B52',
   successBg: '#E7F3EE',
+  warning: '#B5741E',
+  warningBg: '#FDF3E4',
   danger: '#B43C3C',
+  dangerBg: '#FEEAEA',
   white: '#FFFFFF',
 } as const;
 
